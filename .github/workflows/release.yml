@@ -21,7 +21,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/devcontainers/dotnet:2.3.5-11.0
+    container: mcr.microsoft.com/devcontainers/dotnet:3.0.1-11.0
     permissions:
       contents: read
     env:
