@@ -496,7 +496,7 @@ public sealed class GatherTests : IAsyncLifetime
         using var accountScope = provider.CreateScope();
         var accountId = (await TestAccounts.CreateAsync(accountScope.ServiceProvider)).Id;
 
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Gather Guard Character"));
+        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Test", "Character", "white", "white_01"));
         if (result is not CreateCharacterResult.Created created)
         {
             throw new InvalidOperationException($"Expected Created, got {result}");
@@ -510,7 +510,7 @@ public sealed class GatherTests : IAsyncLifetime
         using var accountScope = _provider.CreateScope();
         var accountId = (await TestAccounts.CreateAsync(accountScope.ServiceProvider)).Id;
 
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Gather Test Character"));
+        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Test", "Character", "white", "white_01"));
         if (result is not CreateCharacterResult.Created created)
         {
             throw new InvalidOperationException($"Expected Created, got {result}");

@@ -44,13 +44,13 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
 
     public async Task DisposeAsync() => await _provider.DisposeAsync();
 
-    private static async Task<CharacterId> CreateCharacterAsync(ServiceProvider provider, string name)
+    private static async Task<CharacterId> CreateCharacterAsync(ServiceProvider provider)
     {
         await using var scope = provider.CreateAsyncScope();
         var accountId = (await TestAccounts.CreateAsync(scope.ServiceProvider)).Id;
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, name));
+        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Test", "Character", "white", "white_01"));
         if (result is not CreateCharacterResult.Created created)
         {
             throw new InvalidOperationException($"Expected Created, got {result}");
@@ -118,7 +118,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
         await using var _1 = homeServerProvider;
         await using var _2 = awayServerProvider;
 
-        var owner = await CreateCharacterAsync(homeServerProvider, "Home Character");
+        var owner = await CreateCharacterAsync(homeServerProvider);
         var itemId = await CreateCatalogItemAsync(homeServerProvider);
         var instanceId = await GrantOneAsync(homeServerProvider, itemId, owner);
 
@@ -143,7 +143,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_ReplayedForTheSameInstance_IsIdempotent()
     {
-        var owner = await CreateCharacterAsync(_provider, "Replay Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var instanceId = await GrantOneAsync(_provider, itemId, owner);
 
@@ -172,7 +172,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_DeclaringChildren_MintsThemParentedToTheAckedInstance()
     {
-        var owner = await CreateCharacterAsync(_provider, "Parent Character");
+        var owner = await CreateCharacterAsync(_provider);
         var parentItemId = await CreateCatalogItemAsync(_provider);
         var childItemId = await CreateCatalogItemAsync(_provider);
         var parentInstanceId = await GrantOneAsync(_provider, parentItemId, owner);
@@ -214,7 +214,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_ReplayedWithTheSameChildren_ReturnsTheSameChildIdsNotASecondSet()
     {
-        var owner = await CreateCharacterAsync(_provider, "Replay Children Character");
+        var owner = await CreateCharacterAsync(_provider);
         var parentItemId = await CreateCatalogItemAsync(_provider);
         var childItemId = await CreateCatalogItemAsync(_provider);
         var parentInstanceId = await GrantOneAsync(_provider, parentItemId, owner);
@@ -266,7 +266,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_DeclaringAChildWithAnUncatalogedItemId_ReportsItemNotInCatalogWithoutFailingTheAck()
     {
-        var owner = await CreateCharacterAsync(_provider, "Uncataloged Child Character");
+        var owner = await CreateCharacterAsync(_provider);
         var parentItemId = await CreateCatalogItemAsync(_provider);
         var parentInstanceId = await GrantOneAsync(_provider, parentItemId, owner);
         var uncatalogedChildItemId = new ItemId(Guid.NewGuid());
@@ -299,7 +299,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_ForARemovedByStaffInstance_ReturnsRemovedByStaffAndDoesNotResurrectIt()
     {
-        var owner = await CreateCharacterAsync(_provider, "Tombstoned Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var instanceId = await GrantOneAsync(_provider, itemId, owner);
 
@@ -379,7 +379,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
 
         await using var _ = provider;
 
-        var owner = await CreateCharacterAsync(provider, "Ack Orphan Character");
+        var owner = await CreateCharacterAsync(provider);
         var parentItemId = await CreateCatalogItemAsync(provider);
         var childItemId = await CreateCatalogItemAsync(provider);
         parentInstanceId = await GrantOneAsync(provider, parentItemId, owner);
@@ -419,7 +419,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_DeclaringAChildForASlotAlreadyMintedWithADifferentItemId_ReportsSlotItemMismatch()
     {
-        var owner = await CreateCharacterAsync(_provider, "Mismatch Character");
+        var owner = await CreateCharacterAsync(_provider);
         var parentItemId = await CreateCatalogItemAsync(_provider);
         var childItemA = await CreateCatalogItemAsync(_provider);
         var childItemB = await CreateCatalogItemAsync(_provider);
@@ -479,7 +479,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_ConcurrentAcksDeclaringTheSameChildSlot_MintOnlyOneChildInstance()
     {
-        var owner = await CreateCharacterAsync(_provider, "Concurrent Child Character");
+        var owner = await CreateCharacterAsync(_provider);
         var parentItemId = await CreateCatalogItemAsync(_provider);
         var childItemId = await CreateCatalogItemAsync(_provider);
         var parentInstanceId = await GrantOneAsync(_provider, parentItemId, owner);
@@ -532,7 +532,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_ReplayedAfterItsChildWasRemovedByStaff_DoesNotHandBackTheTombstonedChild()
     {
-        var owner = await CreateCharacterAsync(_provider, "Tombstoned Child Character");
+        var owner = await CreateCharacterAsync(_provider);
         var parentItemId = await CreateCatalogItemAsync(_provider);
         var childItemId = await CreateCatalogItemAsync(_provider);
         var parentInstanceId = await GrantOneAsync(_provider, parentItemId, owner);
@@ -619,7 +619,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_WithMoreChildrenThanMaxChildrenPerAck_IsRejectedAsBatchTooLarge()
     {
-        var owner = await CreateCharacterAsync(_provider, "Too Many Children Character");
+        var owner = await CreateCharacterAsync(_provider);
         var parentItemId = await CreateCatalogItemAsync(_provider);
         var childItemId = await CreateCatalogItemAsync(_provider);
         var parentInstanceId = await GrantOneAsync(_provider, parentItemId, owner);
@@ -666,7 +666,7 @@ public sealed class AcknowledgeSpawnsTests : IAsyncLifetime
     [Fact]
     public async Task Ack_DeclaringManyChildren_ResolvesTheCatalogInOneBatchedCall()
     {
-        var owner = await CreateCharacterAsync(_provider, "Batched Catalog Character");
+        var owner = await CreateCharacterAsync(_provider);
         var childItemId = await CreateCatalogItemAsync(_provider);
         var otherChildItemId = await CreateCatalogItemAsync(_provider);
 

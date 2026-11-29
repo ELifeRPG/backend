@@ -8,7 +8,10 @@ public class Character
 
     public AccountId AccountId { get; private set; }
 
-    public string Name { get; private set; } = string.Empty;
+    public CharacterName Name { get; private set; } = new(string.Empty, string.Empty);
+
+    /// <summary>Set at creation and immutable; see <see cref="CharacterAppearance"/>.</summary>
+    public CharacterAppearance Appearance { get; private set; } = new(string.Empty, string.Empty);
 
     /// <summary>
     /// Which server (map) this character is currently on. Set at creation and changed only by
@@ -64,6 +67,7 @@ public class Character
         Id = domainEvent.Id;
         AccountId = domainEvent.AccountId;
         Name = domainEvent.Name;
+        Appearance = domainEvent.Appearance;
         CurrentServerId = domainEvent.CurrentServerId;
     }
 

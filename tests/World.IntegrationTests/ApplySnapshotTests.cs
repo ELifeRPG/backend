@@ -40,13 +40,13 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
 
     public async Task DisposeAsync() => await _provider.DisposeAsync();
 
-    private static async Task<CharacterId> CreateCharacterAsync(ServiceProvider provider, string name)
+    private static async Task<CharacterId> CreateCharacterAsync(ServiceProvider provider)
     {
         await using var scope = provider.CreateAsyncScope();
         var accountId = (await TestAccounts.CreateAsync(scope.ServiceProvider)).Id;
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, name));
+        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Test", "Character", "white", "white_01"));
         if (result is not CreateCharacterResult.Created created)
         {
             throw new InvalidOperationException($"Expected Created, got {result}");
@@ -234,7 +234,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithDuplicateInstanceIdsInOneBatch_RejectsTheWholeBatch()
     {
-        var owner = await CreateCharacterAsync(_provider, "Duplicate Batch Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
 
         await using var scope = _provider.CreateAsyncScope();
@@ -260,7 +260,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithADeleteRepeatingAnUpsertsInstanceId_RejectsTheWholeBatch()
     {
-        var owner = await CreateCharacterAsync(_provider, "Cross Array Duplicate Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
 
         await using var scope = _provider.CreateAsyncScope();
@@ -338,7 +338,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithAnUncatalogedItemId_RejectsThatInstanceAndAppliesTheRest()
     {
-        var owner = await CreateCharacterAsync(_provider, "Uncataloged Snapshot Character");
+        var owner = await CreateCharacterAsync(_provider);
         var knownItemId = await CreateCatalogItemAsync(_provider);
         var unknownItemId = new ItemId(Guid.NewGuid());
         var serverId = await ServerIdAsync(_provider);
@@ -373,8 +373,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var homeCharacter = await CreateCharacterAsync(homeProvider, "Home Snapshot Character");
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Snapshot Character");
+        var homeCharacter = await CreateCharacterAsync(homeProvider);
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(homeProvider);
 
         await using var scope = homeProvider.CreateAsyncScope();
@@ -413,7 +413,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Scope Character");
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
 
         await using var scope = homeProvider.CreateAsyncScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
@@ -427,7 +427,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithASelfReferencingContainerParent_RejectsThatInstanceAsCycleDetected()
     {
-        var owner = await CreateCharacterAsync(_provider, "Cycle Snapshot Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
 
         await using var scope = _provider.CreateAsyncScope();
@@ -452,7 +452,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithATransitiveContainerCycleWithinTheBatch_RejectsBothInstances()
     {
-        var owner = await CreateCharacterAsync(_provider, "Transitive Cycle Snapshot Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
 
         await using var scope = _provider.CreateAsyncScope();
@@ -485,7 +485,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithAttributesExceedingTheKeyLimit_RejectsThatInstance()
     {
-        var owner = await CreateCharacterAsync(_provider, "Attribute Limit Snapshot Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
 
         await using var scope = _provider.CreateAsyncScope();
@@ -518,7 +518,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ForAnIdTheBackendNeverIssued_IsUnknownInstanceAndCreatesNothing()
     {
-        var owner = await CreateCharacterAsync(_provider, "Sole Minter Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -541,7 +541,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ForAnIdTheBackendNeverIssuedParentedToTheWorld_IsAlsoUnknownInstance()
     {
-        var owner = await CreateCharacterAsync(_provider, "World Sole Minter Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -558,7 +558,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithARevisionLowerThanTheStoredOne_SkipsItAndCountsItAsNoOp()
     {
-        var owner = await CreateCharacterAsync(_provider, "Stale Revision Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -582,7 +582,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithAnEqualRevisionAndIdenticalContent_IsANoOp()
     {
-        var owner = await CreateCharacterAsync(_provider, "Idempotent Revision Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -602,7 +602,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithAnEqualRevisionAndDifferentContent_IsAnIdentityConflict()
     {
-        var owner = await CreateCharacterAsync(_provider, "Identity Conflict Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -631,7 +631,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithADifferentItemIdOnAKnownInstance_IsAnIdentityConflict()
     {
-        var owner = await CreateCharacterAsync(_provider, "Item Swap Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var otherItemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
@@ -653,7 +653,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ForARemovedByStaffInstance_IsRejectedAndNotResurrected()
     {
-        var owner = await CreateCharacterAsync(_provider, "Tombstoned Snapshot Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -692,7 +692,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ForAPendingInstanceAtTheSameRevision_AppliesAndClearsPendingSpawn()
     {
-        var owner = await CreateCharacterAsync(_provider, "Implicit Ack Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantOneAsync(_provider, itemId, owner);
@@ -725,7 +725,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_DeletingAPendingInstance_ClearsTheFlagAsItDeletes()
     {
-        var owner = await CreateCharacterAsync(_provider, "Consumed Before Ack Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantOneAsync(_provider, itemId, owner);
@@ -748,7 +748,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithADeleteRevisionLowerThanTheStoredOne_IsRejectedAsStaleRevision()
     {
-        var owner = await CreateCharacterAsync(_provider, "Stale Delete Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -770,7 +770,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_DeletingAnIdTheBackendNeverIssued_IsUnknownInstance()
     {
-        var owner = await CreateCharacterAsync(_provider, "Unknown Delete Character");
+        var owner = await CreateCharacterAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var inventedId = new ItemInstanceId(Guid.NewGuid());
 
@@ -797,7 +797,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_MovingAContainerToTheWorld_RewritesItsDescendantsRootFields()
     {
-        var owner = await CreateCharacterAsync(_provider, "Container Cascade Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -868,7 +868,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_MovingAContainerWithoutMentioningItsContents_StillRewritesTheirRootFields()
     {
-        var owner = await CreateCharacterAsync(_provider, "Unmentioned Descendants Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -916,7 +916,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithAContainerCycleThatClosesThroughStoredRows_IsRejectedAsCycleDetected()
     {
-        var owner = await CreateCharacterAsync(_provider, "Stored Cycle Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -952,8 +952,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var homeCharacter = await CreateCharacterAsync(homeProvider, "Home Container Guard Character");
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Container Guard Character");
+        var homeCharacter = await CreateCharacterAsync(homeProvider);
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(homeProvider);
 
         var homeServerId = await ServerIdAsync(homeProvider);
@@ -983,8 +983,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var homeCharacter = await CreateCharacterAsync(homeProvider, "Home Parent Guard Character");
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Parent Guard Character");
+        var homeCharacter = await CreateCharacterAsync(homeProvider);
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(homeProvider);
 
         var homeServerId = await ServerIdAsync(homeProvider);
@@ -1020,8 +1020,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var homeCharacter = await CreateCharacterAsync(homeProvider, "Home Delete Guard Character");
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Delete Guard Character");
+        var homeCharacter = await CreateCharacterAsync(homeProvider);
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(homeProvider);
 
         var homeServerId = await ServerIdAsync(homeProvider);
@@ -1051,7 +1051,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Scope Container Character");
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(awayProvider);
         var awayCrateId = await GrantAndAckAsync(awayProvider, itemId, awayCharacter);
 
@@ -1069,7 +1069,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithANegativeRevision_IsRejectedAsValueOutOfRange()
     {
-        var owner = await CreateCharacterAsync(_provider, "Negative Revision Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -1089,7 +1089,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [InlineData(float.NaN)]
     public async Task ApplySnapshot_WithADurabilityOutsideTheZeroToOneFraction_IsRejectedAsValueOutOfRange(float durability)
     {
-        var owner = await CreateCharacterAsync(_provider, $"Durability Character {durability}");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -1107,7 +1107,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithNegativeAmmo_IsRejectedAsValueOutOfRange()
     {
-        var owner = await CreateCharacterAsync(_provider, "Negative Ammo Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -1131,7 +1131,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithAnOutOfRangeScalarOnAnUnknownId_ReportsTheBoundsFailureRatherThanTheStoredLookup()
     {
-        var owner = await CreateCharacterAsync(_provider, "Bounds Precedence Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1146,7 +1146,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithANegativeDeleteRevision_IsRejectedAsValueOutOfRange()
     {
-        var owner = await CreateCharacterAsync(_provider, "Negative Delete Revision Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -1177,8 +1177,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var homeCharacter = await CreateCharacterAsync(homeProvider, "Home Pending Theft Character");
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Pending Theft Character");
+        var homeCharacter = await CreateCharacterAsync(homeProvider);
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(homeProvider);
 
         // Paid for and owed to the home character; never delivered, so RootGameServerId is null.
@@ -1218,8 +1218,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var homeCharacter = await CreateCharacterAsync(homeProvider, "Home Pending Delete Character");
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Pending Delete Character");
+        var homeCharacter = await CreateCharacterAsync(homeProvider);
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(homeProvider);
 
         var pendingId = await GrantOneAsync(homeProvider, itemId, homeCharacter);
@@ -1246,7 +1246,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WhenTheScopeContainerIsStillPending_ReturnsWrongServer()
     {
-        var owner = await CreateCharacterAsync(_provider, "Pending Scope Container Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1270,7 +1270,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_DeletingAContainer_CascadesTheSoftDeleteToItsDescendants()
     {
-        var owner = await CreateCharacterAsync(_provider, "Cascade Delete Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1315,7 +1315,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_DeletingAContainerTheSameBatchMovesThingsIntoAndOutOf_ResolvesByPostBatchParentage()
     {
-        var owner = await CreateCharacterAsync(_provider, "Move And Delete Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1366,7 +1366,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WithARejectedUpsertDeclaringAConflictingParent_DoesNotFalselyRejectAValidSibling()
     {
-        var owner = await CreateCharacterAsync(_provider, "False Cycle Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var uncatalogedItemId = new ItemId(Guid.NewGuid());
         var serverId = await ServerIdAsync(_provider);
@@ -1429,7 +1429,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         var provider = BuildCountingProvider("counting-no-read-server", out var counts);
         await using var _ = provider;
 
-        var owner = await CreateCharacterAsync(provider, "No Read Character");
+        var owner = await CreateCharacterAsync(provider);
         var itemId = await CreateCatalogItemAsync(provider);
         var serverId = await ServerIdAsync(provider);
 
@@ -1472,7 +1472,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         var provider = BuildCountingProvider("counting-bounded-server", out var counts);
         await using var _ = provider;
 
-        var owner = await CreateCharacterAsync(provider, "Bounded Query Character");
+        var owner = await CreateCharacterAsync(provider);
         var itemId = await CreateCatalogItemAsync(provider);
         var serverId = await ServerIdAsync(provider);
 
@@ -1527,7 +1527,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_Applying_PersistsEveryFieldTheSnapshotCarriesAndNoOthers()
     {
-        var owner = await CreateCharacterAsync(_provider, "Field Coverage Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1643,7 +1643,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ParentedIntoAContainerNobodyHasTakenDeliveryOf_IsRejectedAsNotOnThisServer()
     {
-        var owner = await CreateCharacterAsync(_provider, "Pending Parent Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1675,7 +1675,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [InlineData(false)]
     public async Task ApplySnapshot_AdoptingAPendingContainerAndItsContentsInOneBatch_AppliesBothWhicheverOrderTheyArriveIn(bool containerFirst)
     {
-        var owner = await CreateCharacterAsync(_provider, $"Adopt Together Character {containerFirst}");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1722,7 +1722,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_NestedBeneathAnAncestorWithNoServerRoot_StillGivesTheAppliedRowAServerRoot()
     {
-        var owner = await CreateCharacterAsync(_provider, "Rootless Ancestor Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1781,8 +1781,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [InlineData(false)]
     public async Task ApplySnapshot_NestingIntoAPendingCrateUnlockedByARejectedEntry_RejectsBothWhicheverOrderTheyArriveIn(bool decoyFirst)
     {
-        var attacker = await CreateCharacterAsync(_provider, $"Attacker Character {decoyFirst}");
-        var victim = await CreateCharacterAsync(_provider, $"Victim Character {decoyFirst}");
+        var attacker = await CreateCharacterAsync(_provider);
+        var victim = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -1825,7 +1825,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ParentedIntoAContainerTheBackendNeverIssued_IsUnknownInstance()
     {
-        var owner = await CreateCharacterAsync(_provider, "Dangling Container Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -1853,7 +1853,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ReplayingTheSameBatchId_ReturnsTheIdenticalBodyAndAppliesNothingTwice()
     {
-        var owner = await CreateCharacterAsync(_provider, "Replay Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -1903,7 +1903,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeWithAStaleSequence_IsRejectedWithLastAppliedSequence()
     {
-        var owner = await CreateCharacterAsync(_provider, "Stale Sequence Character");
+        var owner = await CreateCharacterAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
         var first = await ApplyAsync(_provider, FullScopedCommand(serverId, owner, sequence: 5));
@@ -1934,7 +1934,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_PartialMode_NeedsNoSequenceAndIsNotBlockedByAFullModeCursor()
     {
-        var owner = await CreateCharacterAsync(_provider, "Partial Ignores Cursor Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -1968,8 +1968,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullMode_TwoDifferentScopesDoNotBlockEachOther()
     {
-        var characterA = await CreateCharacterAsync(_provider, "Independent Scope Character A");
-        var characterB = await CreateCharacterAsync(_provider, "Independent Scope Character B");
+        var characterA = await CreateCharacterAsync(_provider);
+        var characterB = await CreateCharacterAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
         var appliedA = await ApplyAsync(_provider, FullScopedCommand(serverId, characterA, sequence: 50));
@@ -1991,7 +1991,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeWithASequenceAboveTheSanityCeiling_IsRejectedAsSequenceOutOfRange()
     {
-        var owner = await CreateCharacterAsync(_provider, "Sequence Ceiling Character");
+        var owner = await CreateCharacterAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
         var result = await DispatchAsync(_provider, FullScopedCommand(serverId, owner, sequence: ScopeCursor.MaxSequence + 1));
@@ -2019,7 +2019,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeContainerScope_AdvancesTheCursorThenRejectsAStaleSuccessor()
     {
-        var owner = await CreateCharacterAsync(_provider, "Container Full Scope Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2056,7 +2056,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Full Container Order Character");
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(awayProvider);
         var awayCrateId = await GrantAndAckAsync(awayProvider, itemId, awayCharacter);
 
@@ -2079,7 +2079,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ReplayingABatchIdUnderADifferentGameServerId_IsNeverTreatedAsAReplay()
     {
-        var owner = await CreateCharacterAsync(_provider, "Replay Scope Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var otherServerId = new GameServerId(Guid.NewGuid());
@@ -2117,7 +2117,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeCommandConstructedDirectlyWithoutASequence_ThrowsADeliberateException()
     {
-        var owner = await CreateCharacterAsync(_provider, "Missing Sequence Character");
+        var owner = await CreateCharacterAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
         var command = new ApplySnapshotCommand(
@@ -2145,7 +2145,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_TwoConcurrentFullBatchesRacingTheSameScope_ExactlyOneApplies()
     {
-        var owner = await CreateCharacterAsync(_provider, "Concurrent Full Race Character");
+        var owner = await CreateCharacterAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
         var command1 = FullScopedCommand(serverId, owner, sequence: 1);
@@ -2172,7 +2172,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeWithANegativeSequence_IsRejectedAsSequenceOutOfRange()
     {
-        var owner = await CreateCharacterAsync(_provider, "Negative Sequence Character");
+        var owner = await CreateCharacterAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
         var result = await DispatchAsync(_provider, FullScopedCommand(serverId, owner, sequence: -1));
@@ -2204,8 +2204,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
         await using var _1 = homeProvider;
         await using var _2 = awayProvider;
 
-        var homeCharacter = await CreateCharacterAsync(homeProvider, "Home Composite Key Character");
-        var awayCharacter = await CreateCharacterAsync(awayProvider, "Away Composite Key Character");
+        var homeCharacter = await CreateCharacterAsync(homeProvider);
+        var awayCharacter = await CreateCharacterAsync(awayProvider);
         var itemId = await CreateCatalogItemAsync(homeProvider);
 
         var homeServerId = await ServerIdAsync(homeProvider);
@@ -2321,7 +2321,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeWithRowsAbsentFromThePayload_SoftDeletesThem()
     {
-        var owner = await CreateCharacterAsync(_provider, "Full Sweep Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceIds = await GrantAndAckManyAsync(_provider, itemId, owner, 3);
@@ -2351,7 +2351,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_PartialModeWithRowsAbsentFromThePayload_SweepsNothing()
     {
-        var owner = await CreateCharacterAsync(_provider, "Partial No Sweep Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceIds = await GrantAndAckManyAsync(_provider, itemId, owner, 3);
@@ -2376,7 +2376,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeSweep_NeverDeletesAPendingSpawnRow()
     {
-        var owner = await CreateCharacterAsync(_provider, "Pending Survives Sweep Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var settledId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2405,7 +2405,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeSweep_NeverDeletesAStaffRemovedTombstone()
     {
-        var owner = await CreateCharacterAsync(_provider, "Tombstone Survives Sweep Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var tombstonedId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2445,7 +2445,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeSweep_NeverDeletesAContainerAReportedRowIsNestedIn()
     {
-        var owner = await CreateCharacterAsync(_provider, "Nested Survivor Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2477,7 +2477,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeContainerScope_SweepsItsUnreportedContentsButNeverItself()
     {
-        var owner = await CreateCharacterAsync(_provider, "Container Sweep Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2514,7 +2514,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeMovingAContainerOutOfTheScope_TakesItsContentsWithItRatherThanDeletingThem()
     {
-        var owner = await CreateCharacterAsync(_provider, "Dropped Backpack Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var backpackId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2549,8 +2549,8 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeHandingAContainerToAnotherCharacter_KeepsItsContents()
     {
-        var giver = await CreateCharacterAsync(_provider, "Crate Giver Character");
-        var receiver = await CreateCharacterAsync(_provider, "Crate Receiver Character");
+        var giver = await CreateCharacterAsync(_provider);
+        var receiver = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, giver);
@@ -2589,7 +2589,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeSweep_LeavesTheContentsOfAContainerThePayloadNeverMentions()
     {
-        var owner = await CreateCharacterAsync(_provider, "Unmentioned Crate Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2626,7 +2626,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeSweep_StillSweepsUnreportedContentsOfAContainerThePayloadMentions()
     {
-        var owner = await CreateCharacterAsync(_provider, "Mentioned Crate Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2669,7 +2669,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeSweep_IsNotProtectedByARowTheSameBatchDeleted()
     {
-        var owner = await CreateCharacterAsync(_provider, "Deleted Child Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2713,7 +2713,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeWithAnEmptyPayloadAgainstALargeInventory_IsRefusedAndRecorded()
     {
-        var owner = await CreateCharacterAsync(_provider, "Suspicious Reconcile Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -2784,7 +2784,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_WhenTheGuardRefusesABatch_LeavesItsOwnUpsertsUnwrittenToo()
     {
-        var owner = await CreateCharacterAsync(_provider, "Refused Upserts Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceIds = await GrantAndAckManyAsync(_provider, itemId, owner, 30);
@@ -2838,7 +2838,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeWithAnEmptyPayloadAgainstASmallInventory_StillReconciles()
     {
-        var owner = await CreateCharacterAsync(_provider, "Logged Out Naked Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceIds = await GrantAndAckManyAsync(_provider, itemId, owner, 5);
@@ -2868,7 +2868,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeWithALargeSweepButAnEvidencedPayload_IsNotSuspicious()
     {
-        var owner = await CreateCharacterAsync(_provider, "Evidenced Large Sweep Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceIds = await GrantAndAckManyAsync(_provider, itemId, owner, 60);
@@ -2896,7 +2896,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeSweepingNearlyTheWholeScope_IsRefusedEvenWithUpsertsPresent()
     {
-        var owner = await CreateCharacterAsync(_provider, "Disproportionate Sweep Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceIds = await GrantAndAckManyAsync(_provider, itemId, owner, 40);
@@ -2940,7 +2940,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeContainerScopeWithAnEmptyPayloadAgainstALargeCrate_IsRefusedAndRecorded()
     {
-        var owner = await CreateCharacterAsync(_provider, "Container Guard Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -2991,7 +2991,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeCharacterScopeCarryingAStrayContainerId_DoesNotUnlockThatContainersContents()
     {
-        var owner = await CreateCharacterAsync(_provider, "Stray Container Id Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -3040,7 +3040,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeSweep_DoesNotLetARejectedContainerUpsertUnlockItsContents()
     {
-        var owner = await CreateCharacterAsync(_provider, "Rejected Crate Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -3091,7 +3091,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeReportingNothingAboutALargeScope_IsRefusedEvenWhenProtectionShrinksTheSweep()
     {
-        var owner = await CreateCharacterAsync(_provider, "Protected Scope Guard Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var crateId = await GrantAndAckAsync(_provider, itemId, owner);
@@ -3144,7 +3144,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeForACharacterHoldingManyUndeliveredGrants_IsNotRefused()
     {
-        var owner = await CreateCharacterAsync(_provider, "Undelivered Grants Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -3188,7 +3188,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_FullModeForACharacterHoldingManyStaffTombstones_StillReconcilesToEmpty()
     {
-        var owner = await CreateCharacterAsync(_provider, "Many Tombstones Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
 
@@ -3298,7 +3298,7 @@ public sealed class ApplySnapshotTests : IAsyncLifetime
     [Fact]
     public async Task ApplySnapshot_ReplayingAFullBatchThatSwept_ReturnsTheOriginalSweptCount()
     {
-        var owner = await CreateCharacterAsync(_provider, "Swept Replay Character");
+        var owner = await CreateCharacterAsync(_provider);
         var itemId = await CreateCatalogItemAsync(_provider);
         var serverId = await ServerIdAsync(_provider);
         var instanceIds = await GrantAndAckManyAsync(_provider, itemId, owner, 3);

@@ -58,7 +58,15 @@ public static class CharacterModule
                     // RegistryCurrentGameServer caches per scope, so this is a repeat of the
                     // handler's own lookup, not a second registry round-trip.
                     CreateCharacterResult.Created created => Results.Ok(CharacterDto.Create(
-                        created, request.Name, await currentGameServer.GetIdAsync(cancellationToken))),
+                        created, await currentGameServer.GetIdAsync(cancellationToken))),
+                    CreateCharacterResult.InvalidName invalid => Results.Problem(
+                        title: "Invalid name",
+                        detail: invalid.Reason,
+                        statusCode: StatusCodes.Status400BadRequest),
+                    CreateCharacterResult.InvalidAppearance invalid => Results.Problem(
+                        title: "Invalid appearance",
+                        detail: invalid.Reason,
+                        statusCode: StatusCodes.Status400BadRequest),
                     CreateCharacterResult.AccountNotFound => Results.Problem(
                         title: "Account not found",
                         statusCode: StatusCodes.Status404NotFound),
@@ -70,10 +78,11 @@ public static class CharacterModule
             })
             .RequireAuthorization(CharactersWritePolicy)
             .Produces<CharacterDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("CreateCharacter")
-            .WithDescription("Creates a new character for an account.");
+            .WithDescription("Creates a new character for an account. Name and appearance are set here and are immutable afterwards; an invalid name or appearance is a 400 problem document.");
 
         group.MapGet("accounts/{accountId:guid}/characters", async (
                 Guid accountId,
