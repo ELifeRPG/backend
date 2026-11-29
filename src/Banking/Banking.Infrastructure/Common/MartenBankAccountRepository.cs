@@ -170,6 +170,8 @@ public sealed class MartenBankAccountRepository : IBankAccountRepository, IAsync
             domainEvent.Timestamp, BankAccountTransactionKind.TransferredOut, transferredOut.Amount, transferredOut.Fee, transferredOut.TargetBankAccountId, transferredOut.CharacterId, transferredOut.Booking),
         BankAccountTransferredIn transferredIn => new BankAccountTransactionRecord(
             domainEvent.Timestamp, BankAccountTransactionKind.TransferredIn, transferredIn.Amount, 0m, transferredIn.SourceBankAccountId, null, transferredIn.Booking),
+        BankAccountClosed closed => new BankAccountTransactionRecord(
+            domainEvent.Timestamp, BankAccountTransactionKind.Closed, closed.Amount, closed.Fee, closed.TargetBankAccountId, closed.CharacterId, closed.Booking),
         _ => null,
     };
 

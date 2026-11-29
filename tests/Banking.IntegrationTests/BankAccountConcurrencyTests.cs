@@ -78,6 +78,63 @@ public sealed class BankAccountConcurrencyTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task CloseRacingAnIncomingTransfer_NeverClosesWithMoneyLeftOrLosesTheTransfer()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var ownerId = await CreateCharacterAsync(mediator);
+        var senderId = await CreateCharacterAsync(mediator);
+        var closingAccountId = await OpenAsync(mediator, ownerId);
+        var senderAccountId = await OpenAsync(mediator, senderId);
+        await mediator.Send(new DepositCommand(closingAccountId, Depositor, 100m));
+        await mediator.Send(new DepositCommand(senderAccountId, Depositor, 100m));
+        var balanceBefore = await BalanceAsync(mediator, closingAccountId);
+
+        var close = Task.Run(async () =>
+        {
+            await using var innerScope = _provider.CreateAsyncScope();
+            return await innerScope.ServiceProvider.GetRequiredService<IMediator>().Send(
+                new CloseBankAccountCommand(closingAccountId, ownerId, ClosingPayout.Cash, null, 100_000m));
+        });
+        var transfer = Task.Run(async () =>
+        {
+            await using var innerScope = _provider.CreateAsyncScope();
+            return await innerScope.ServiceProvider.GetRequiredService<IMediator>().Send(
+                new TransferCommand(senderAccountId, closingAccountId, senderId, 10m));
+        });
+        var closeResult = await close;
+        var transferResult = await transfer;
+
+        var transferred = transferResult is TransferResult.Transferred;
+        Assert.True(transferred || transferResult is TransferResult.AccountClosed or TransferResult.ConcurrentModification, $"Unexpected {transferResult}");
+        Assert.True(closeResult is CloseBankAccountResult.Closed or CloseBankAccountResult.ConcurrentModification, $"Unexpected {closeResult}");
+
+        var balanceAfter = await BalanceAsync(mediator, closingAccountId);
+        if (closeResult is CloseBankAccountResult.Closed closed)
+        {
+            // The transfer either landed before the close, and was paid out with the rest, or was refused.
+            Assert.Equal(0m, balanceAfter);
+            Assert.Equal(balanceBefore + (transferred ? 10m : 0m), closed.Amount + closed.Fee);
+        }
+        else
+        {
+            Assert.Equal(balanceBefore + (transferred ? 10m : 0m), balanceAfter);
+        }
+    }
+
+    private static async Task<BankAccountId> OpenAsync(IMediator mediator, CharacterId characterId)
+    {
+        var result = await mediator.Send(new OpenBankAccountCommand(BankSeed.FederalELifeBankId, characterId));
+        return result is OpenBankAccountResult.Opened opened ? opened.BankAccountId : throw new InvalidOperationException($"Expected Opened, got {result}");
+    }
+
+    private static async Task<decimal> BalanceAsync(IMediator mediator, BankAccountId bankAccountId)
+    {
+        var details = await mediator.Send(new BankAccountDetailsQuery(bankAccountId));
+        return details is BankAccountDetailsResult.Found found ? found.BankAccount.Balance : throw new InvalidOperationException($"Expected Found, got {details}");
+    }
+
     private async Task<CharacterId> CreateCharacterAsync(IMediator mediator)
     {
         // Accounts come from portal signup now, not from joining the gameserver.

@@ -1,6 +1,6 @@
 # Banking
 
-Banks, bank accounts (Personal or Corporate), and deposit/withdraw/transfer, plus transaction history. See [MIGRATION.md §7](../MIGRATION.md#7-migration-plan-feature-3--banking), [§9](../MIGRATION.md#9-corporate-bank-accounts-banking--companies) (Corporate accounts), and [§10](../MIGRATION.md#10-bank-account-transaction-history) (history).
+Banks, bank accounts (Personal or Corporate), deposit/withdraw/transfer, closing an account, plus transaction history. See [MIGRATION.md §7](../MIGRATION.md#7-migration-plan-feature-3--banking), [§9](../MIGRATION.md#9-corporate-bank-accounts-banking--companies) (Corporate accounts), and [§10](../MIGRATION.md#10-bank-account-transaction-history) (history).
 
 Banking data is hive-wide — every server in the deployment sees the same banks and accounts, since one deployment is one hive of servers sharing one world. Reads now require the `gameserver:banking:write` scope too (previously unscoped).
 
@@ -57,7 +57,7 @@ Every bank account response carries `companyName` next to `companyId`: the ownin
 
 ## Accounts a character may manage
 
-`GET /api/bank-accounts?managedBy={characterId}` lists every account the character may withdraw from or transfer out of: their Personal accounts, plus the accounts of every company in which their position includes `ManageFinances`. It is the same rule the bookings check (`BankAccountAuthorization.RequiredCompanyPermission`), so an account is listed exactly when a withdrawal by that character would be authorized, and a change to their membership shows up in the next response. Each element is a full bank account, with `companyName` set on the company ones. `managedBy` is required; without it the response is `400`.
+`GET /api/bank-accounts?managedBy={characterId}` lists every open account the character may withdraw from or transfer out of: their Personal accounts, plus the accounts of every company in which their position includes `ManageFinances`. It is the same rule the bookings check (`BankAccountAuthorization.RequiredCompanyPermission`), so an account is listed exactly when a withdrawal by that character would be authorized, and a change to their membership shows up in the next response. Each element is a full bank account, with `companyName` set on the company ones. `managedBy` is required; without it the response is `400`.
 
 ```sh
 curl "http://localhost:5100/api/bank-accounts?managedBy=$CHARACTER_ID" -H "Authorization: Bearer $BRIDGE_TOKEN"
@@ -72,11 +72,14 @@ A `409` from these endpoints means nothing was booked. It carries a `code` and a
 | `code` | `retryable` | Meaning |
 |---|---|---|
 | `insufficient_balance` | `false` | The balance doesn't cover the amount plus the fee. Resending won't help. |
+| `account_closed` | `false` | The account, or the target of a transfer, is closed. See [Closing an account](#closing-an-account). |
 | `concurrent_modification` | `true` | Another booking on the account committed first. Resend the request. |
+
+A closed account also gets `409 account_closed` from a shop purchase, as the buyer's account or as the shop's payout account.
 
 ## Idempotency
 
-Deposit, withdraw and transfer require an `Idempotency-Key` header: any string of 1 to 128 characters that is
+Deposit, withdraw, transfer and close require an `Idempotency-Key` header: any string of 1 to 128 characters that is
 unique per booking, e.g. the ATM's id, the server start and a counter. Without one, or with a longer one, the
 request gets `400`.
 
@@ -101,9 +104,60 @@ curl -X PUT http://localhost:5100/api/bank-accounts/$BANK_ACCOUNT_ID/deposit \
 
 Share purchases don't take a key.
 
+## Closing an account
+
+`PUT /api/bank-accounts/{id}/close` closes a Personal account and pays out its balance in the same booking:
+either the account is closed and the money has moved, or nothing changed. Only the owner can close it;
+anyone else, and any Corporate account for now, gets `403`. It requires an `Idempotency-Key` like the other
+bookings, and takes an optional `source`.
+
+```sh
+# Transfer the rest to another account, at this bank or any other
+curl -X PUT http://localhost:5100/api/bank-accounts/$BANK_ACCOUNT_ID/close \
+  -H "Authorization: Bearer $BRIDGE_TOKEN" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: clerk-3-1730995200-7" \
+  -d '{"characterId":"<characterId>","payout":"Transfer","targetBankAccountId":"<target id>"}'
+
+# Pay it out as cash, at most maxPayout
+curl -X PUT http://localhost:5100/api/bank-accounts/$BANK_ACCOUNT_ID/close \
+  -H "Authorization: Bearer $BRIDGE_TOKEN" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: clerk-3-1730995200-8" \
+  -d '{"characterId":"<characterId>","payout":"Cash","maxPayout":100000}'
+```
+
+The response is the usual booking result: `amount` is the payout, `fee` the fee, `newBalance` is `0`.
+
+**Payout and fee.** The payout is the largest amount whose fee the balance still covers, the most the owner
+could have withdrawn or transferred in one booking. Whatever is left goes into the fee, so the account ends
+at exactly zero. A cash payout is rounded down to whole tolars, since cash only exists in those, and the cents
+go into the fee too. For example, with the default terms (`0.20 + 2%`) a balance of `97.80` pays out
+`95.69` by transfer (fee `2.11`) or `95.00` as cash (fee `2.80`). A transfer to another Personal account
+of the same owner at the same bank is free, like a plain transfer, and pays out the whole balance. A balance
+below the base fee pays out `0` and the fee takes the rest. A zero balance closes with no fee.
+
+**Refusals.** Nothing changes on any of these:
+
+| Status | `code` | When |
+|---|---|---|
+| `400` | | `payout` isn't `Transfer` or `Cash`; a transfer without `targetBankAccountId` or with `maxPayout`; cash without `maxPayout`, with a negative one or with a fraction of a cent, or with a target; the target is the account itself |
+| `403` | | Not the owner, or a Corporate account |
+| `404` | | The account or the target doesn't exist |
+| `409` | `account_closed` | The account or the target is already closed |
+| `409` | `account_is_shop_payout` | The account is a shop's payout account. A shop can't change its payout account yet, so closing it would leave the shop unable to sell |
+| `409` | `payout_above_max` | The cash payout is above `maxPayout`. The game server checks the balance first, but money can arrive in between |
+| `409` | `balance_negative` | The balance is below zero. The debt has to be settled first, whatever caused it |
+| `409` | `concurrent_modification` | Another booking on the account or the target committed first; resend |
+
+All `409`s except `concurrent_modification` have `retryable: false`.
+
+**A closed account** refuses every booking, incoming transfers included, with `409 account_closed`. It leaves
+`GET /api/characters/{id}/bank-accounts` and `GET /api/bank-accounts?managedBy=`, so the ATM and phone stop
+offering it. `GET /api/bank-accounts/{id}` still returns it, with `closed: true`, and its transaction history
+stays readable, ending in a `Closed` row. Its number is never given to another account.
+
 ## Transaction history
 
-`GET /api/bank-accounts/{id}/transactions` lists an account's most recent deposits/withdrawals/transfers (newest first, capped at 30). A transfer carries the other account's `counterpartyNumber` (and its `counterpartyBankAccountId`), so a statement can show who the money went to or came from. Every row also carries its booking's `transactionId` (both rows of a transfer share it), the `gameServerId` that made it, its `source`, and the `actingCharacterId`: the depositor, the withdrawer or the sender. The receiving side of a transfer has no acting character. The endpoint needs no scope beyond authentication, the same as the account details endpoint:
+`GET /api/bank-accounts/{id}/transactions` lists an account's most recent deposits/withdrawals/transfers (newest first, capped at 30), and the closing of a closed account as a `Closed` row: its `amount` is the payout, and for a transfer it carries the target like a transfer row does. A transfer carries the other account's `counterpartyNumber` (and its `counterpartyBankAccountId`), so a statement can show who the money went to or came from. Every row also carries its booking's `transactionId` (both rows of a transfer share it), the `gameServerId` that made it, its `source`, and the `actingCharacterId`: the depositor, the withdrawer or the sender. The receiving side of a transfer has no acting character. The endpoint needs no scope beyond authentication, the same as the account details endpoint:
 
 ```sh
 curl http://localhost:5100/api/bank-accounts/$BANK_ACCOUNT_ID/transactions -H "Authorization: Bearer $BRIDGE_TOKEN"

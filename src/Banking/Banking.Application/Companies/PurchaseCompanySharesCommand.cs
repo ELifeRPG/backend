@@ -14,6 +14,7 @@ public union PurchaseCompanySharesResult(
     PurchaseCompanySharesResult.CompanyNotFound,
     PurchaseCompanySharesResult.NotAuthorized,
     PurchaseCompanySharesResult.InsufficientBalance,
+    PurchaseCompanySharesResult.AccountClosed,
     PurchaseCompanySharesResult.InvalidQuantity,
     PurchaseCompanySharesResult.InvalidPrice)
 {
@@ -26,6 +27,9 @@ public union PurchaseCompanySharesResult(
     public record NotAuthorized;
 
     public record InsufficientBalance;
+
+    /// <summary>The account is closed; see <see cref="ELifeRPG.Banking.Application.BankAccounts.CloseBankAccountCommand"/>.</summary>
+    public record AccountClosed;
 
     public record InvalidQuantity;
 
@@ -81,6 +85,10 @@ public sealed class PurchaseCompanySharesHandler(
         try
         {
             withdrawnEvent = bankAccount.Withdraw(booking, request.Buyer, isAuthorized, totalPrice);
+        }
+        catch (BankAccountClosedException)
+        {
+            return new PurchaseCompanySharesResult.AccountClosed();
         }
         catch (BankAccountAuthorizationException)
         {

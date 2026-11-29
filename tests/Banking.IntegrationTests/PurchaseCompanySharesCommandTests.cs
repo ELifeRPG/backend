@@ -236,6 +236,25 @@ public sealed class PurchaseCompanySharesCommandTests : IAsyncLifetime
 
     // Accounts come from portal signup now, not from joining the gameserver:
     // CreateSessionCommand no longer creates one. See TestAccounts.
+    [Fact]
+    public async Task Purchase_FromAClosedAccount_ReturnsAccountClosedAndIssuesNoShares()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var buyerId = await CreateCharacterAsync(mediator);
+        var bankAccountId = await OpenBankAccountAsync(mediator, buyerId);
+        var companyId = await CreateCompanyAsync(mediator, buyerId);
+        var closed = await mediator.Send(new CloseBankAccountCommand(bankAccountId, buyerId, ClosingPayout.Cash, null, 0m));
+        Assert.True(closed is CloseBankAccountResult.Closed, $"Expected Closed, got {closed}");
+
+        var result = await mediator.Send(new PurchaseCompanySharesCommand(bankAccountId, buyerId, companyId, 1, 5m));
+
+        Assert.True(result is PurchaseCompanySharesResult.AccountClosed, $"Expected AccountClosed, got {result}");
+        var companyDetails = await mediator.Send(new CompanyDetailsQuery(companyId));
+        var company = companyDetails is CompanyDetailsResult.Found f ? f.Company : throw new InvalidOperationException($"Expected Found, got {companyDetails}");
+        Assert.DoesNotContain(company.Shares, s => s.CharacterId == buyerId);
+    }
+
     private async Task<AccountId> CreateActiveAccountAsync()
     {
         using var scope = _provider.CreateScope();

@@ -3,8 +3,8 @@ using ELifeRPG.Banking.Application.Common;
 namespace ELifeRPG.Banking.Application.BankAccounts;
 
 /// <summary>
-/// The <c>Idempotency-Key</c> side of one deposit, withdraw or transfer request: where its receipt lives
-/// and what the request looked like. The three handlers share the same steps:
+/// The <c>Idempotency-Key</c> side of one deposit, withdraw, transfer or close request: where its receipt
+/// lives and what the request looked like. The handlers share the same steps:
 /// <list type="number">
 /// <item>Before booking, <see cref="LookUpAsync"/>. A live receipt with the same fingerprint is answered
 /// from the receipt; a different fingerprint is a reused key.</item>

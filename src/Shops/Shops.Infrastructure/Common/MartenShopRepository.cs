@@ -26,6 +26,14 @@ public sealed class MartenShopRepository : IShopRepository, IAsyncDisposable
     public async ValueTask<IReadOnlyList<Shop>> FindAllAsync(CancellationToken cancellationToken)
         => await _session.Query<Shop>().ToListAsync(cancellationToken);
 
+    // A raw where clause for the same reason as MartenBankAccountRepository.FindByCompanyIdsAsync: the
+    // strongly typed id doesn't translate in LINQ.
+    public async ValueTask<bool> AnyWithPayoutAccountAsync(BankAccountId bankAccountId, CancellationToken cancellationToken)
+        => (await _session.QueryAsync<Shop>(
+            "where (data ->> 'PayoutBankAccountId')::uuid = ? limit 1",
+            cancellationToken,
+            bankAccountId.Value)).Count > 0;
+
     public void StartStream(Shop shop, ShopOpened domainEvent)
         => _session.Events.StartStream<Shop>(shop.Id.Value, domainEvent);
 

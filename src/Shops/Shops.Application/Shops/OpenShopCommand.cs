@@ -1,3 +1,4 @@
+using ELifeRPG.Banking.Application.BankAccounts;
 using ELifeRPG.Characters.Application.Characters;
 using ELifeRPG.Companies.Application.Companies;
 using ELifeRPG.Shops.Application.Common;
@@ -5,13 +6,16 @@ using ELifeRPG.Shops.Domain.Events;
 
 namespace ELifeRPG.Shops.Application.Shops;
 
-public union OpenShopResult(OpenShopResult.Opened, OpenShopResult.CharacterNotFound, OpenShopResult.CompanyNotFound)
+public union OpenShopResult(OpenShopResult.Opened, OpenShopResult.CharacterNotFound, OpenShopResult.CompanyNotFound, OpenShopResult.PayoutAccountClosed)
 {
     public record Opened(ShopId ShopId);
 
     public record CharacterNotFound;
 
     public record CompanyNotFound;
+
+    /// <summary>A closed account can't receive the shop's takings.</summary>
+    public record PayoutAccountClosed;
 }
 
 public sealed record OpenShopCommand(
@@ -41,6 +45,12 @@ public sealed class OpenShopHandler(IShopRepository shopRepository, IMediator me
             {
                 return new OpenShopResult.CompanyNotFound();
             }
+        }
+
+        var payoutAccount = await mediator.Send(new BankAccountDetailsQuery(request.PayoutBankAccountId), cancellationToken);
+        if (payoutAccount is BankAccountDetailsResult.Found { BankAccount.IsClosed: true })
+        {
+            return new OpenShopResult.PayoutAccountClosed();
         }
 
         var shopId = new ShopId(Guid.NewGuid());

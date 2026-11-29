@@ -24,6 +24,8 @@ curl http://localhost:5100/api/shops/$SHOP_ID -H "Authorization: Bearer $BRIDGE_
 
 ## Corporate shops
 
+A shop's payout account can't be changed after opening. Opening a shop with a closed payout account gets `409` (`account_closed`), and the bank refuses to close an account while it is a shop's payout account (`409`, `account_is_shop_payout`; see [Closing an account](./banking.md#closing-an-account)).
+
 A shop can belong to a company instead — provide `companyId` instead of `characterId`, and a payout account opened via [Banking's Corporate accounts](./banking.md#corporate-accounts). Managing a Corporate shop's listings requires the acting character to hold the company's `ManageShops` permission (granted to the founder's "Owner" position by default; see [Companies](./companies.md)) — a plain member gets `403`.
 
 ## Purchasing

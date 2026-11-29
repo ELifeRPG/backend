@@ -716,6 +716,223 @@ public sealed class BankingCommandTests : IAsyncLifetime
             .Count(row => row.Kind == BankAccountTransactionKind.Deposited));
     }
 
+    // ---- Closing an account (#179) -----------------------------------------------------------
+
+    [Fact]
+    public async Task CloseByTransfer_MovesTheBalanceMinusTheFeeAndClosesInOneBooking()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var sourceAccountId = await OpenBankAccountAsync(mediator, characterId);
+        var targetAccountId = await OpenBankAccountAsync(mediator);
+        await mediator.Send(new DepositCommand(sourceAccountId, Depositor, 100m));
+        var balanceBefore = await BalanceAsync(mediator, sourceAccountId);
+
+        var result = await mediator.Send(CloseByTransfer(sourceAccountId, characterId, targetAccountId));
+
+        var closed = result is CloseBankAccountResult.Closed c ? c : throw new InvalidOperationException($"Expected Closed, got {result}");
+        Assert.True(closed.Fee > 0);
+        Assert.Equal(balanceBefore, closed.Amount + closed.Fee);
+        Assert.Equal(0m, await BalanceAsync(mediator, sourceAccountId));
+        Assert.True(await IsClosedAsync(mediator, sourceAccountId));
+        Assert.Equal(closed.Amount, await BalanceAsync(mediator, targetAccountId));
+
+        var closingRow = await LatestRowAsync(mediator, sourceAccountId);
+        Assert.Equal(BankAccountTransactionKind.Closed, closingRow.Kind);
+        Assert.Equal(closed.Amount, closingRow.Amount);
+        Assert.Equal(closed.Fee, closingRow.Fee);
+        Assert.Equal(await GetNumberAsync(mediator, targetAccountId), closingRow.CounterpartyNumber);
+        Assert.Equal(closed.TransactionId, closingRow.Booking.TransactionId);
+
+        var incomingRow = await LatestRowAsync(mediator, targetAccountId);
+        Assert.Equal(BankAccountTransactionKind.TransferredIn, incomingRow.Kind);
+        Assert.Equal(closed.TransactionId, incomingRow.Booking.TransactionId);
+    }
+
+    [Fact]
+    public async Task CloseByTransfer_ToOwnPersonalAccountAtSameBank_IsFree()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var sourceAccountId = await OpenBankAccountAsync(mediator, characterId);
+        var targetAccountId = await OpenBankAccountAsync(mediator, characterId);
+        await mediator.Send(new DepositCommand(sourceAccountId, Depositor, 100m));
+        var balanceBefore = await BalanceAsync(mediator, sourceAccountId);
+
+        var result = await mediator.Send(CloseByTransfer(sourceAccountId, characterId, targetAccountId));
+
+        var closed = result is CloseBankAccountResult.Closed c ? c : throw new InvalidOperationException($"Expected Closed, got {result}");
+        Assert.Equal(0m, closed.Fee);
+        Assert.Equal(balanceBefore, closed.Amount);
+        Assert.Equal(balanceBefore, await BalanceAsync(mediator, targetAccountId));
+    }
+
+    [Fact]
+    public async Task CloseWithCash_PaysOutWholeTolarsAndLeavesTheAccountClosedAtZero()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var bankAccountId = await OpenBankAccountAsync(mediator, characterId);
+        await mediator.Send(new DepositCommand(bankAccountId, Depositor, 100m));
+        var balanceBefore = await BalanceAsync(mediator, bankAccountId);
+
+        var result = await mediator.Send(CloseWithCash(bankAccountId, characterId, maxPayout: 100_000m));
+
+        var closed = result is CloseBankAccountResult.Closed c ? c : throw new InvalidOperationException($"Expected Closed, got {result}");
+        Assert.Equal(decimal.Truncate(closed.Amount), closed.Amount);
+        Assert.Equal(balanceBefore, closed.Amount + closed.Fee);
+        Assert.Equal(0m, await BalanceAsync(mediator, bankAccountId));
+        Assert.True(await IsClosedAsync(mediator, bankAccountId));
+        Assert.Null((await LatestRowAsync(mediator, bankAccountId)).CounterpartyBankAccountId);
+    }
+
+    [Fact]
+    public async Task CloseWithCash_PayoutAboveMaximum_IsRefusedAndChangesNothing()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var bankAccountId = await OpenBankAccountAsync(mediator, characterId);
+        await mediator.Send(new DepositCommand(bankAccountId, Depositor, 100m));
+        var balanceBefore = await BalanceAsync(mediator, bankAccountId);
+
+        var result = await mediator.Send(CloseWithCash(bankAccountId, characterId, maxPayout: 50m));
+
+        Assert.True(result is CloseBankAccountResult.PayoutAboveMaximum, $"Expected PayoutAboveMaximum, got {result}");
+        Assert.Equal(balanceBefore, await BalanceAsync(mediator, bankAccountId));
+        Assert.False(await IsClosedAsync(mediator, bankAccountId));
+    }
+
+    [Fact]
+    public async Task Close_ByNonOwner_IsNotAuthorized()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var bankAccountId = await OpenBankAccountAsync(mediator);
+        var stranger = await CreateCharacterAsync(mediator);
+
+        var result = await mediator.Send(CloseWithCash(bankAccountId, stranger, maxPayout: 100m));
+
+        Assert.True(result is CloseBankAccountResult.NotAuthorized, $"Expected NotAuthorized, got {result}");
+        Assert.False(await IsClosedAsync(mediator, bankAccountId));
+    }
+
+    [Fact]
+    public async Task CloseByTransfer_ToItselfAMissingOrAClosedTarget_IsRefusedAndChangesNothing()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var bankAccountId = await OpenBankAccountAsync(mediator, characterId);
+        await mediator.Send(new DepositCommand(bankAccountId, Depositor, 100m));
+        var balanceBefore = await BalanceAsync(mediator, bankAccountId);
+        var closedTargetOwner = await CreateCharacterAsync(mediator);
+        var closedTargetId = await OpenBankAccountAsync(mediator, closedTargetOwner);
+        await mediator.Send(CloseWithCash(closedTargetId, closedTargetOwner, maxPayout: 0m));
+
+        var toItself = await mediator.Send(CloseByTransfer(bankAccountId, characterId, bankAccountId));
+        var toMissing = await mediator.Send(CloseByTransfer(bankAccountId, characterId, new BankAccountId(Guid.NewGuid())));
+        var toClosed = await mediator.Send(CloseByTransfer(bankAccountId, characterId, closedTargetId));
+
+        Assert.True(toItself is CloseBankAccountResult.SameAccount, $"Expected SameAccount, got {toItself}");
+        Assert.True(toMissing is CloseBankAccountResult.TargetBankAccountNotFound, $"Expected TargetBankAccountNotFound, got {toMissing}");
+        Assert.True(toClosed is CloseBankAccountResult.AccountClosed, $"Expected AccountClosed, got {toClosed}");
+        Assert.Equal(balanceBefore, await BalanceAsync(mediator, bankAccountId));
+        Assert.False(await IsClosedAsync(mediator, bankAccountId));
+    }
+
+    [Fact]
+    public async Task CloseWithCash_WithoutMaxPayout_IsAnInvalidPayout()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var bankAccountId = await OpenBankAccountAsync(mediator, characterId);
+
+        var result = await mediator.Send(new CloseBankAccountCommand(bankAccountId, characterId, ClosingPayout.Cash, null, null, IdempotencyKey: NewKey()));
+
+        Assert.True(result is CloseBankAccountResult.InvalidPayout, $"Expected InvalidPayout, got {result}");
+    }
+
+    [Fact]
+    public async Task ClosedAccount_RefusesEveryBooking()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var closedAccountId = await OpenBankAccountAsync(mediator, characterId);
+        var openAccountId = await OpenBankAccountAsync(mediator, characterId);
+        await mediator.Send(new DepositCommand(openAccountId, Depositor, 100m));
+        await mediator.Send(CloseWithCash(closedAccountId, characterId, maxPayout: 0m));
+
+        var deposit = await mediator.Send(new DepositCommand(closedAccountId, Depositor, 10m));
+        var withdraw = await mediator.Send(new WithdrawCommand(closedAccountId, characterId, 10m));
+        var transferIn = await mediator.Send(new TransferCommand(openAccountId, closedAccountId, characterId, 10m));
+        var closeAgain = await mediator.Send(CloseWithCash(closedAccountId, characterId, maxPayout: 0m));
+
+        Assert.True(deposit is DepositResult.AccountClosed, $"Expected AccountClosed, got {deposit}");
+        Assert.True(withdraw is WithdrawResult.AccountClosed, $"Expected AccountClosed, got {withdraw}");
+        Assert.True(transferIn is TransferResult.AccountClosed, $"Expected AccountClosed, got {transferIn}");
+        Assert.True(closeAgain is CloseBankAccountResult.AccountClosed, $"Expected AccountClosed, got {closeAgain}");
+        Assert.Equal(0m, await BalanceAsync(mediator, closedAccountId));
+    }
+
+    [Fact]
+    public async Task ClosedAccount_LeavesTheCharactersListsButStaysReadable()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var closedAccountId = await OpenBankAccountAsync(mediator, characterId);
+        var openAccountId = await OpenBankAccountAsync(mediator, characterId);
+
+        await mediator.Send(CloseWithCash(closedAccountId, characterId, maxPayout: 0m));
+
+        var owned = await mediator.Send(new BankAccountsByCharacterQuery(characterId));
+        var managed = await mediator.Send(new BankAccountsManagedByCharacterQuery(characterId));
+        Assert.Equal([openAccountId], owned.Select(x => x.Id));
+        Assert.Equal([openAccountId], managed.Select(x => x.BankAccount.Id));
+        Assert.True(await IsClosedAsync(mediator, closedAccountId));
+        Assert.Equal(BankAccountTransactionKind.Closed, (await LatestRowAsync(mediator, closedAccountId)).Kind);
+    }
+
+    [Fact]
+    public async Task Close_SameKeyAndBody_ReturnsTheFirstAnswer_ADifferentBodyIsKeyReused()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var characterId = await CreateCharacterAsync(mediator);
+        var bankAccountId = await OpenBankAccountAsync(mediator, characterId);
+        await mediator.Send(new DepositCommand(bankAccountId, Depositor, 100m));
+        var key = NewKey();
+
+        var first = await mediator.Send(CloseWithCash(bankAccountId, characterId, maxPayout: 100_000m, key));
+        var second = await mediator.Send(CloseWithCash(bankAccountId, characterId, maxPayout: 100_000m, key));
+        var differentBody = await mediator.Send(CloseWithCash(bankAccountId, characterId, maxPayout: 99_999m, key));
+
+        Assert.True(first is CloseBankAccountResult.Closed, $"Expected Closed, got {first}");
+        Assert.Equal(first, second);
+        Assert.True(differentBody is CloseBankAccountResult.KeyReused, $"Expected KeyReused, got {differentBody}");
+        Assert.Single(await HistoryAsync(mediator, bankAccountId), row => row.Kind == BankAccountTransactionKind.Closed);
+    }
+
+    private static CloseBankAccountCommand CloseByTransfer(BankAccountId bankAccountId, CharacterId characterId, BankAccountId targetId)
+        => new(bankAccountId, characterId, ClosingPayout.Transfer, targetId, null, IdempotencyKey: NewKey());
+
+    private static CloseBankAccountCommand CloseWithCash(BankAccountId bankAccountId, CharacterId characterId, decimal maxPayout, string? key = null)
+        => new(bankAccountId, characterId, ClosingPayout.Cash, null, maxPayout, IdempotencyKey: key ?? NewKey());
+
+    private static async Task<bool> IsClosedAsync(IMediator mediator, BankAccountId bankAccountId)
+    {
+        var details = await mediator.Send(new BankAccountDetailsQuery(bankAccountId));
+        return details is BankAccountDetailsResult.Found found
+            ? found.BankAccount.IsClosed
+            : throw new InvalidOperationException($"Expected Found, got {details}");
+    }
+
     private static string NewKey() => $"test-{Guid.NewGuid():N}";
 
     private static async Task<decimal> BalanceAsync(IMediator mediator, BankAccountId bankAccountId)

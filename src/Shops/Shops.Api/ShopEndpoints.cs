@@ -72,12 +72,17 @@ public static class ShopModule
                         opened, request, await currentGameServer.GetIdAsync(cancellationToken))),
                     OpenShopResult.CharacterNotFound => Results.Problem(title: "Character not found", statusCode: StatusCodes.Status404NotFound),
                     OpenShopResult.CompanyNotFound => Results.Problem(title: "Company not found", statusCode: StatusCodes.Status404NotFound),
+                    OpenShopResult.PayoutAccountClosed => Results.Problem(
+                        title: "The payout bank account is closed",
+                        statusCode: StatusCodes.Status409Conflict,
+                        extensions: new Dictionary<string, object?> { ["code"] = "account_closed", ["retryable"] = false }),
                 };
             })
             .RequireAuthorization(ShopsManagePolicy)
             .Produces<ShopDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("OpenShop")
             .WithDescription("Opens a shop for a character (Personal) or a company (Corporate) — provide exactly one of ownerCharacterId/ownerCompanyId matching ownerType.");
 
@@ -277,6 +282,10 @@ public static class ShopModule
                     PurchaseListingResult.BuyerAccountNotFound => Results.Problem(title: "Buyer bank account not found", statusCode: StatusCodes.Status404NotFound),
                     PurchaseListingResult.InsufficientStock => Results.Problem(title: "Not enough stock", statusCode: StatusCodes.Status409Conflict),
                     PurchaseListingResult.InsufficientBalance => Results.Problem(title: "Insufficient balance", statusCode: StatusCodes.Status409Conflict),
+                    PurchaseListingResult.AccountClosed => Results.Problem(
+                        title: "The buyer's account or the shop's payout account is closed",
+                        statusCode: StatusCodes.Status409Conflict,
+                        extensions: new Dictionary<string, object?> { ["code"] = "account_closed", ["retryable"] = false }),
                     PurchaseListingResult.ListingChangedConcurrently => Results.Problem(
                         title: "Listing changed concurrently, try again", statusCode: StatusCodes.Status409Conflict),
                     PurchaseListingResult.NotAuthorized => Results.Problem(

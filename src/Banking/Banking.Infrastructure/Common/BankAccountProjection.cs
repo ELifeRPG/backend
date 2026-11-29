@@ -16,4 +16,6 @@ public sealed partial class BankAccountProjection : SingleStreamProjection<BankA
     public void Apply(BankAccount bankAccount, BankAccountTransferredOut domainEvent) => bankAccount.Apply(domainEvent);
 
     public void Apply(BankAccount bankAccount, BankAccountTransferredIn domainEvent) => bankAccount.Apply(domainEvent);
+
+    public void Apply(BankAccount bankAccount, BankAccountClosed domainEvent) => bankAccount.Apply(domainEvent);
 }
