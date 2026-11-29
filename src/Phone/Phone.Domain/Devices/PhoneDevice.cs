@@ -18,15 +18,12 @@ namespace ELifeRPG.Phone.Domain.Devices;
 /// <see cref="Pin"/> is what replaces the old biolock. The biolock made possession worthless: the
 /// backend answered only to the bound character, so a dropped handset was scrap. The PIN makes
 /// possession worth something instead — the owner acts freely, and anyone else who knows it can use
-/// the phone. A phone with no PIN is open to whoever holds it. That rule is <see cref="Unlock"/>, and
-/// it lives here rather than in a policy beside the aggregate because it needs nothing but this
-/// aggregate's own state.
+/// the phone. A phone with no PIN is open to whoever holds it. See <see cref="Unlock"/>.
 ///
 /// The PIN is stored in the clear on purpose. It is a game prop, not a credential — the only caller
 /// is the Bridge holding a client-credentials token, and hashing four digits would not stop anyone
-/// who can already reach the endpoint. Guessing it from the in-game lock screen is bounded by the
-/// unlock endpoint's attempt limiter, not by this aggregate. It must never be returned by a read
-/// DTO, moderation reads included.
+/// who can already reach the endpoint. It must never be returned by a read DTO, moderation reads
+/// included.
 /// </summary>
 public class PhoneDevice
 {
@@ -45,15 +42,11 @@ public class PhoneDevice
     /// </summary>
     public string NumberValue { get; private set; } = string.Empty;
 
-    /// <summary>Empty when the phone has no PIN — provisioned without one, or removed since.</summary>
     public string Pin { get; private set; } = string.Empty;
 
     public bool HasPin => Pin.Length > 0;
 
-    /// <summary>
-    /// False until the PIN is first changed or removed, so the mod can show its first-launch setup
-    /// screen to a phone nobody has set up yet and skip it for one whose owner chose no PIN.
-    /// </summary>
+    /// <summary>False until the PIN is first changed or removed.</summary>
     public bool SetupCompleted { get; private set; }
 
     public CharacterId RegisteredTo { get; private set; }
@@ -88,19 +81,12 @@ public class PhoneDevice
         return pin;
     }
 
-    /// <summary>Provisioning may leave the PIN out; anything that is supplied obeys <see cref="EnsurePin"/>.</summary>
     public static string NormalizeProvisionPin(string? pin) => string.IsNullOrEmpty(pin) ? string.Empty : EnsurePin(pin);
 
-    /// <summary>
-    /// The one access rule: the owner acts freely, a phone with no PIN is open to whoever holds it,
-    /// and anyone else needs the PIN — compared in full, never by prefix.
-    /// </summary>
+    /// <summary>The PIN is compared in full, never by prefix.</summary>
     public bool Unlock(PhoneActor actor) =>
         actor.CharacterId == RegisteredTo || !HasPin || actor.Pin == Pin;
 
-    /// <summary>
-    /// The owner needs no PIN for this, which is what lets the mod's "Forgot PIN?" reset it.
-    /// </summary>
     public PhonePinChanged ChangePin(PhoneActor actor, string pin)
     {
         EnsureUnlockedBy(actor);
@@ -111,10 +97,7 @@ public class PhoneDevice
         return domainEvent;
     }
 
-    /// <summary>
-    /// Returns null when there is nothing to record: no PIN, and already set up. A phone with no PIN
-    /// that was never set up still records the removal — that is its owner choosing no PIN.
-    /// </summary>
+    /// <summary>Null when there is nothing to record: no PIN, and already set up.</summary>
     public PhonePinRemoved? RemovePin(PhoneActor actor)
     {
         EnsureUnlockedBy(actor);

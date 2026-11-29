@@ -27,9 +27,6 @@ public union ChangePinResult(
 /// the same gate as every other action on it, and for the same reason: a handset someone is holding
 /// with the PIN is theirs to use, and locking the previous owner out is part of that.
 ///
-/// The owner needs no PIN, which is what the mod's "Forgot PIN?" relies on. Setting a PIN marks the
-/// phone as set up.
-///
 /// Deliberately does not require the phone to be powered on. Setting a PIN is a property of the
 /// device, not something an app does, so it stays reachable the way power itself does.
 /// </summary>

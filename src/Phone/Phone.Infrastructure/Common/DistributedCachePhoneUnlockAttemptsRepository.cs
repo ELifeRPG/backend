@@ -5,10 +5,6 @@ using Microsoft.Extensions.Caching.Distributed;
 
 namespace ELifeRPG.Phone.Infrastructure.Common;
 
-/// <summary>
-/// Valkey through <see cref="IDistributedCache"/>. The entry's own expiry does the forgetting, so
-/// nothing ever has to sweep stale counters.
-/// </summary>
 public sealed class DistributedCachePhoneUnlockAttemptsRepository(IDistributedCache cache) : IPhoneUnlockAttemptsRepository
 {
     public async ValueTask<PhoneUnlockAttempts?> FindAsync(PhoneDeviceId phoneId, CancellationToken cancellationToken)

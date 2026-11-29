@@ -50,8 +50,7 @@ public static class PhoneInfrastructureExtensions
             options.Schema.For<PhoneCall>().Index(x => x.CalleePhoneIdValue);
         });
 
-        // Valkey, through the Redis client. Guarded so a test can register its own IDistributedCache
-        // first; the client connects on first use, so build-time OpenAPI generation needs no server.
+        // Guarded so a test can register its own IDistributedCache first.
         if (!services.Any(descriptor => descriptor.ServiceType == typeof(IDistributedCache)))
         {
             services.AddStackExchangeRedisCache(options =>

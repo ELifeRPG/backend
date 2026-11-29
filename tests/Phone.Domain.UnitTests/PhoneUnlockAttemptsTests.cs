@@ -44,8 +44,6 @@ public class PhoneUnlockAttemptsTests
     [Fact]
     public void AfterALockout_TheCountStartsAgain()
     {
-        // A lockout spends the failures that caused it, so the first wrong guess after it ends does
-        // not lock the phone straight back up.
         var attempts = new PhoneUnlockAttempts();
         for (var i = 0; i < PhoneUnlockAttempts.MaxFailures; i++)
         {
