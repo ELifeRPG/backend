@@ -2,6 +2,7 @@ using ELifeRPG.Characters.Application.Skills;
 using ELifeRPG.Shared.Kernel;
 using ELifeRPG.World.Application.Common;
 using ELifeRPG.World.Application.Gathering;
+using ELifeRPG.Characters.Domain.Skills;
 
 namespace ELifeRPG.World.Api.Gathering;
 
@@ -51,6 +52,7 @@ public sealed record GrantedInstanceDto
 /// <summary>Field-for-field identical to Characters.Api's own SkillXpGrantDto — same "separate type per endpoint" reasoning as GrantedInstanceDto above.</summary>
 public sealed record SkillXpGrantDto
 {
+    [WireEnum(typeof(SkillType))]
     public required string Skill { get; init; }
 
     public required long XpGained { get; init; }

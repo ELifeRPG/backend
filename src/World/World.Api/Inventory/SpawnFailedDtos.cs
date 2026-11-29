@@ -1,8 +1,12 @@
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.World.Domain.Items;
+
 namespace ELifeRPG.World.Api.Inventory;
 
 /// <summary><c>POST /api/inventory/instances/{instanceId}/spawn-failed</c>'s request body. <see cref="Reason"/> is one of InventoryFull | PrefabMissing | ContainerMissing | AdoptionUnsupported, verbatim.</summary>
 public sealed record SpawnFailedRequestDto
 {
+    [WireEnum(typeof(SpawnFailureReason))]
     public required string Reason { get; init; }
 }
 

@@ -1,3 +1,6 @@
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.Banking.Domain;
+
 namespace ELifeRPG.Banking.Api.BankAccounts;
 
 /// <summary>
@@ -11,6 +14,8 @@ public sealed record BankAccountLookupDto
     public required Guid BankId { get; init; }
 
     public required string Number { get; init; }
+
+    [WireEnum(typeof(BankAccountType))]
 
     public required string Type { get; init; }
 

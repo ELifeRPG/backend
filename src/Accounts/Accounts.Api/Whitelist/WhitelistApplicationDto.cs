@@ -1,3 +1,6 @@
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.Accounts.Domain;
+
 namespace ELifeRPG.Accounts.Api.Whitelist;
 
 public sealed record WhitelistApplicationDto
@@ -7,6 +10,8 @@ public sealed record WhitelistApplicationDto
     public required Guid AccountId { get; init; }
 
     public required string ApplicationText { get; init; }
+
+    [WireEnum(typeof(WhitelistApplicationStatus))]
 
     public required string Status { get; init; }
 

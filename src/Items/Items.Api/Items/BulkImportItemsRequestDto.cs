@@ -1,3 +1,6 @@
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.Items.Domain;
+
 namespace ELifeRPG.Items.Api.Items;
 
 public sealed record BulkImportItemDto
@@ -8,6 +11,7 @@ public sealed record BulkImportItemDto
     public string? DisplayName { get; init; }
 
     /// <summary>"Despawns" (default) or "Persistent" — see CreateItemRequestDto.Persistence.</summary>
+    [WireEnum(typeof(ItemPersistence))]
     public string? Persistence { get; init; }
 
     public BulkImportItem ToCommandItem(ItemPersistence persistence) => new(PrefabClassName, DisplayName, persistence);

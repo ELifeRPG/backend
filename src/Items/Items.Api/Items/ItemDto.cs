@@ -1,3 +1,6 @@
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.Items.Domain;
+
 namespace ELifeRPG.Items.Api.Items;
 
 public sealed record ItemDto
@@ -9,6 +12,7 @@ public sealed record ItemDto
     public required string PrefabClassName { get; init; }
 
     /// <summary>Whether instances of this item despawn once dropped. See docs/world.md.</summary>
+    [WireEnum(typeof(ItemPersistence))]
     public required string Persistence { get; init; }
 
     public static ItemDto Create(Item source) => new()
