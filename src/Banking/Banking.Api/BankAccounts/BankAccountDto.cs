@@ -33,6 +33,9 @@ public sealed record BankAccountDto
 
     public required decimal TransactionFeeMultiplier { get; init; }
 
+    /// <summary>A closed account refuses every booking. It no longer appears in a character's account lists.</summary>
+    public required bool Closed { get; init; }
+
     public static BankAccountDto Create(BankAccount source, string? companyName) => new()
     {
         BankAccountId = source.Id.Value,
@@ -45,5 +48,6 @@ public sealed record BankAccountDto
         Balance = source.Balance,
         TransactionFeeBase = source.TransactionFeeBase,
         TransactionFeeMultiplier = source.TransactionFeeMultiplier,
+        Closed = source.IsClosed,
     };
 }

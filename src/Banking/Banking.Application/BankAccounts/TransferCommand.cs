@@ -13,6 +13,7 @@ public union TransferResult(
     TransferResult.TargetBankAccountNotFound,
     TransferResult.NotAuthorized,
     TransferResult.InsufficientBalance,
+    TransferResult.AccountClosed,
     TransferResult.ConcurrentModification,
     TransferResult.KeyReused)
 {
@@ -34,6 +35,9 @@ public union TransferResult(
     public record NotAuthorized;
 
     public record InsufficientBalance;
+
+    /// <summary>The account is closed; see <see cref="ELifeRPG.Banking.Application.BankAccounts.CloseBankAccountCommand"/>.</summary>
+    public record AccountClosed;
 
     public record ConcurrentModification;
 
@@ -104,6 +108,10 @@ public sealed class TransferHandler(IBankAccountRepository bankAccountRepository
         try
         {
             outEvent = sourceAccount.TransferOut(booking, request.CharacterId, isAuthorized, targetAccount, request.Amount);
+        }
+        catch (BankAccountClosedException)
+        {
+            return new TransferResult.AccountClosed();
         }
         catch (BankAccountAuthorizationException)
         {

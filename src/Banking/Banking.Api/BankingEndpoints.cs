@@ -242,6 +242,7 @@ public static class BankingModule
                         statusCode: StatusCodes.Status400BadRequest),
                     DepositResult.BankAccountNotFound => Results.Problem(title: "Bank account not found", statusCode: StatusCodes.Status404NotFound),
                     DepositResult.ConcurrentModification => ConcurrentModificationProblem(),
+                    DepositResult.AccountClosed => AccountClosedProblem(),
                     DepositResult.KeyReused => IdempotencyKeyReusedProblem(),
                 };
             })
@@ -288,6 +289,7 @@ public static class BankingModule
                         title: "Not authorized to transact on this account",
                         statusCode: StatusCodes.Status403Forbidden),
                     WithdrawResult.InsufficientBalance => InsufficientBalanceProblem(),
+                    WithdrawResult.AccountClosed => AccountClosedProblem(),
                     WithdrawResult.ConcurrentModification => ConcurrentModificationProblem(),
                     WithdrawResult.KeyReused => IdempotencyKeyReusedProblem(),
                 };
@@ -342,6 +344,7 @@ public static class BankingModule
                         title: "Not authorized to transact on this account",
                         statusCode: StatusCodes.Status403Forbidden),
                     TransferResult.InsufficientBalance => InsufficientBalanceProblem(),
+                    TransferResult.AccountClosed => AccountClosedProblem(),
                     TransferResult.ConcurrentModification => ConcurrentModificationProblem(),
                     TransferResult.KeyReused => IdempotencyKeyReusedProblem(),
                 };
@@ -355,6 +358,68 @@ public static class BankingModule
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithName("TransferBankAccountFunds")
             .WithDescription("Transfers cash to another bank account.");
+
+        group.MapPut("bank-accounts/{bankAccountId:guid}/close", async (
+                Guid bankAccountId,
+                [FromBody] CloseBankAccountRequestDto request,
+                [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
+                IMediator mediator,
+                CancellationToken cancellationToken) =>
+            {
+                if (!BookingReceipt.IsValidKey(idempotencyKey))
+                {
+                    return InvalidIdempotencyKeyProblem();
+                }
+
+                var result = await mediator.Send(request.ToCommand(bankAccountId, idempotencyKey!), cancellationToken);
+
+                return result switch
+                {
+                    CloseBankAccountResult.Closed closed => Results.Ok(new TransactionResultDto
+                    {
+                        TransactionId = closed.TransactionId.Value,
+                        Amount = closed.Amount,
+                        Fee = closed.Fee,
+                        NewBalance = 0m,
+                    }),
+                    CloseBankAccountResult.InvalidSource => Results.Problem(
+                        title: "Source must be 1 to 128 characters",
+                        statusCode: StatusCodes.Status400BadRequest),
+                    CloseBankAccountResult.InvalidPayout invalid => Results.Problem(
+                        title: invalid.Reason,
+                        statusCode: StatusCodes.Status400BadRequest),
+                    CloseBankAccountResult.SameAccount => Results.Problem(
+                        title: "Can not transfer to the same bank account",
+                        statusCode: StatusCodes.Status400BadRequest),
+                    CloseBankAccountResult.BankAccountNotFound => Results.Problem(title: "Bank account not found", statusCode: StatusCodes.Status404NotFound),
+                    CloseBankAccountResult.TargetBankAccountNotFound => Results.Problem(
+                        title: "Target bank account not found",
+                        statusCode: StatusCodes.Status404NotFound),
+                    CloseBankAccountResult.NotAuthorized => Results.Problem(
+                        title: "Only the owner can close a personal account; company accounts can't be closed yet",
+                        statusCode: StatusCodes.Status403Forbidden),
+                    CloseBankAccountResult.AccountClosed => AccountClosedProblem(),
+                    CloseBankAccountResult.BalanceNegative => Results.Problem(
+                        title: "The account has a negative balance; settle the debt before closing it",
+                        statusCode: StatusCodes.Status409Conflict,
+                        extensions: new Dictionary<string, object?> { ["code"] = "balance_negative", ["retryable"] = false }),
+                    CloseBankAccountResult.PayoutAboveMaximum => Results.Problem(
+                        title: "The cash payout is above maxPayout",
+                        statusCode: StatusCodes.Status409Conflict,
+                        extensions: new Dictionary<string, object?> { ["code"] = "payout_above_max", ["retryable"] = false }),
+                    CloseBankAccountResult.ConcurrentModification => ConcurrentModificationProblem(),
+                    CloseBankAccountResult.KeyReused => IdempotencyKeyReusedProblem(),
+                };
+            })
+            .RequireAuthorization(BankingWritePolicy)
+            .Produces<TransactionResultDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .WithName("CloseBankAccount")
+            .WithDescription("Closes a personal bank account and, in the same booking, pays out its balance minus the fee: by transfer to targetBankAccountId (payout \"transfer\") or as whole tolars of cash up to maxPayout (payout \"cash\"). amount is the payout; the account ends at a zero balance and refuses every later booking.");
 
         group.MapPut("bank-accounts/{bankAccountId:guid}/purchase-company-shares", async (
                 Guid bankAccountId,
@@ -379,6 +444,7 @@ public static class BankingModule
                         title: "Not authorized to transact on this account",
                         statusCode: StatusCodes.Status403Forbidden),
                     PurchaseCompanySharesResult.InsufficientBalance => InsufficientBalanceProblem(),
+                    PurchaseCompanySharesResult.AccountClosed => AccountClosedProblem(),
                     PurchaseCompanySharesResult.InvalidQuantity => Results.Problem(
                         title: "Quantity must be positive",
                         statusCode: StatusCodes.Status400BadRequest),
@@ -406,6 +472,11 @@ public static class BankingModule
         title: "Insufficient balance",
         statusCode: StatusCodes.Status409Conflict,
         extensions: new Dictionary<string, object?> { ["code"] = "insufficient_balance", ["retryable"] = false });
+
+    internal static IResult AccountClosedProblem() => Results.Problem(
+        title: "The bank account is closed",
+        statusCode: StatusCodes.Status409Conflict,
+        extensions: new Dictionary<string, object?> { ["code"] = "account_closed", ["retryable"] = false });
 
     internal static IResult ConcurrentModificationProblem() => Results.Problem(
         title: "Another operation already committed against this account",

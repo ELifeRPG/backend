@@ -6,7 +6,7 @@ namespace ELifeRPG.Banking.Application.BankAccounts;
 /// <summary>
 /// The accounts a character may withdraw from: their personal accounts, plus the accounts of every
 /// company in which their position includes BankAccountAuthorization.RequiredCompanyPermission —
-/// the same rule the bookings use.
+/// the same rule the bookings use. Closed accounts are left out: nothing can be booked on them.
 /// </summary>
 public sealed record BankAccountsManagedByCharacterQuery(CharacterId CharacterId)
     : IRequest<IReadOnlyList<BankAccountsManagedByCharacterQuery.ManagedBankAccount>>
@@ -34,6 +34,7 @@ public sealed class BankAccountsManagedByCharacterHandler(IBankAccountRepository
             .Select(x => new BankAccountsManagedByCharacterQuery.ManagedBankAccount(x, null))
             .Concat(companyAccounts.Select(x =>
                 new BankAccountsManagedByCharacterQuery.ManagedBankAccount(x, companyNames[x.OwnerCompanyId!.Value])))
+            .Where(x => !x.BankAccount.IsClosed)
             .ToList();
     }
 }

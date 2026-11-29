@@ -24,6 +24,7 @@ public union PurchaseListingResult(
     PurchaseListingResult.BuyerAccountIsPayoutAccount,
     PurchaseListingResult.NotAuthorized,
     PurchaseListingResult.InsufficientBalance,
+    PurchaseListingResult.AccountClosed,
     PurchaseListingResult.GrantTooLarge,
     PurchaseListingResult.ItemNotInCatalog)
 {
@@ -58,6 +59,9 @@ public union PurchaseListingResult(
     public record NotAuthorized;
 
     public record InsufficientBalance;
+
+    /// <summary>The buyer's account or the shop's payout account is closed.</summary>
+    public record AccountClosed;
 
     /// <summary>
     /// The purchased quantity would mint more item instances than
@@ -204,6 +208,10 @@ public sealed class PurchaseListingHandler(
         try
         {
             outEvent = buyerAccount.TransferOut(booking, request.BuyerCharacterId, isAuthorized, payoutAccount, totalPrice);
+        }
+        catch (BankAccountClosedException)
+        {
+            return new PurchaseListingResult.AccountClosed();
         }
         catch (BankAccountAuthorizationException)
         {

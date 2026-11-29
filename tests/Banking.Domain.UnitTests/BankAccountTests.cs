@@ -321,4 +321,180 @@ public class BankAccountTests
         Assert.Equal(sourceId, domainEvent.SourceBankAccountId);
         Assert.Equal(25m, account.Balance);
     }
+
+    private static BankAccount Funded(decimal balance, decimal feeBase = 0.20m, decimal feeMultiplier = 0.02m, BankId? bankId = null)
+    {
+        var account = CreatePersonalAccount(feeBase, feeMultiplier, bankId);
+        if (balance > 0)
+        {
+            account.ReceiveTransfer(Booking, new BankAccountId(Guid.NewGuid()), balance);
+        }
+
+        return account;
+    }
+
+    [Fact]
+    public void CloseByTransfer_PaysOutTheLargestAmountTheBalanceCovers()
+    {
+        var account = Funded(1000m, feeBase: 1m, feeMultiplier: 0.01m);
+        var target = CreatePersonalAccount(owner: new CharacterId(Guid.NewGuid()));
+
+        var domainEvent = account.CloseByTransfer(Booking, Owner, isAuthorized: true, target);
+
+        // 989.11 + fee(989.11) = 989.11 + 10.89 = 1000.00 exactly.
+        Assert.Equal(989.11m, domainEvent.Amount);
+        Assert.Equal(10.89m, domainEvent.Fee);
+        Assert.Equal(target.Id, domainEvent.TargetBankAccountId);
+        Assert.Equal(0m, account.Balance);
+        Assert.True(account.IsClosed);
+    }
+
+    [Fact]
+    public void CloseWithCash_RoundsThePayoutDownToWholeTolars()
+    {
+        var account = Funded(1000m, feeBase: 1m, feeMultiplier: 0.01m);
+
+        var domainEvent = account.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 100_000m);
+
+        Assert.Equal(989m, domainEvent.Amount);
+        Assert.Equal(11m, domainEvent.Fee);
+        Assert.Null(domainEvent.TargetBankAccountId);
+        Assert.Equal(0m, account.Balance);
+        Assert.True(account.IsClosed);
+    }
+
+    [Fact]
+    public void CloseByTransfer_TakesTheExtraCentARoundedDownFeeLeavesRoomFor()
+    {
+        // floor((0.21 − 0.20) / 1.02) is 0.00, but 0.01 + fee(0.01) = 0.01 + 0.20 still fits.
+        var account = Funded(0.21m, feeBase: 0.20m, feeMultiplier: 0.02m);
+
+        var domainEvent = account.CloseByTransfer(Booking, Owner, isAuthorized: true, CreatePersonalAccount(owner: new CharacterId(Guid.NewGuid())));
+
+        Assert.Equal(0.01m, domainEvent.Amount);
+        Assert.Equal(0.20m, domainEvent.Fee);
+    }
+
+    [Fact]
+    public void Close_BalanceBelowTheBaseFee_PaysOutNothingAndTheFeeTakesTheRest()
+    {
+        var account = Funded(0.15m, feeBase: 0.20m);
+
+        var domainEvent = account.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 0m);
+
+        Assert.Equal(0m, domainEvent.Amount);
+        Assert.Equal(0.15m, domainEvent.Fee);
+        Assert.Equal(0m, account.Balance);
+    }
+
+    [Fact]
+    public void Close_ZeroBalance_ChargesNoFee()
+    {
+        var account = Funded(0m);
+
+        var domainEvent = account.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 0m);
+
+        Assert.Equal(0m, domainEvent.Amount);
+        Assert.Equal(0m, domainEvent.Fee);
+        Assert.True(account.IsClosed);
+    }
+
+    [Fact]
+    public void CloseByTransfer_ToOwnPersonalAccountAtSameBank_IsFree()
+    {
+        var bankId = new BankId(Guid.NewGuid());
+        var account = Funded(123.45m, bankId: bankId);
+        var target = CreatePersonalAccount(bankId: bankId);
+
+        var domainEvent = account.CloseByTransfer(Booking, Owner, isAuthorized: true, target);
+
+        Assert.Equal(123.45m, domainEvent.Amount);
+        Assert.Equal(0m, domainEvent.Fee);
+    }
+
+    [Fact]
+    public void CloseByTransfer_ToOwnPersonalAccountAtAnotherBank_ChargesTheFee()
+    {
+        var account = Funded(100m);
+        var target = CreatePersonalAccount();
+
+        var domainEvent = account.CloseByTransfer(Booking, Owner, isAuthorized: true, target);
+
+        Assert.True(domainEvent.Fee > 0);
+        Assert.Equal(100m, domainEvent.Amount + domainEvent.Fee);
+    }
+
+    [Fact]
+    public void CloseWithCash_PayoutAboveMaximum_ThrowsAndChangesNothing()
+    {
+        var account = Funded(1000m, feeBase: 1m, feeMultiplier: 0.01m);
+
+        Assert.Throws<PayoutAboveMaximumException>(() => account.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 988m));
+        Assert.Equal(1000m, account.Balance);
+        Assert.False(account.IsClosed);
+    }
+
+    [Fact]
+    public void Close_NegativeBalance_Throws()
+    {
+        // No booking can put an account in debt yet (the wealth tax, #170, will), so set the balance directly.
+        var account = Funded(0m);
+        account.GetType().GetProperty(nameof(BankAccount.Balance))!.SetValue(account, -5m);
+
+        Assert.Throws<NegativeBalanceException>(() => account.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 100m));
+        Assert.False(account.IsClosed);
+    }
+
+    [Fact]
+    public void Close_NotAuthorized_Throws()
+    {
+        var account = Funded(10m);
+
+        Assert.Throws<BankAccountAuthorizationException>(() => account.CloseWithCash(Booking, Owner, isAuthorized: false, maxPayout: 100m));
+    }
+
+    [Fact]
+    public void Close_CorporateAccount_Throws()
+    {
+        var account = CreateCorporateAccount();
+
+        Assert.Throws<BankAccountAuthorizationException>(() => account.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 100m));
+    }
+
+    [Fact]
+    public void CloseByTransfer_ToItself_Throws()
+    {
+        var account = Funded(10m);
+
+        Assert.Throws<InvalidOperationException>(() => account.CloseByTransfer(Booking, Owner, isAuthorized: true, account));
+        Assert.False(account.IsClosed);
+    }
+
+    [Fact]
+    public void CloseByTransfer_ToClosedTarget_ThrowsAndChangesNothing()
+    {
+        var account = Funded(10m);
+        var target = Funded(0m);
+        target.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 0m);
+
+        Assert.Throws<BankAccountClosedException>(() => account.CloseByTransfer(Booking, Owner, isAuthorized: true, target));
+        Assert.Equal(10m, account.Balance);
+        Assert.False(account.IsClosed);
+    }
+
+    [Fact]
+    public void ClosedAccount_RefusesEveryBooking()
+    {
+        var account = Funded(0m);
+        account.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 0m);
+        var open = Funded(100m);
+
+        Assert.Throws<BankAccountClosedException>(() => account.Deposit(Booking, Owner, 10m));
+        Assert.Throws<BankAccountClosedException>(() => account.Withdraw(Booking, Owner, isAuthorized: true, 10m));
+        Assert.Throws<BankAccountClosedException>(() => account.TransferOut(Booking, Owner, isAuthorized: true, open, 10m));
+        Assert.Throws<BankAccountClosedException>(() => account.ReceiveTransfer(Booking, open.Id, 10m));
+        Assert.Throws<BankAccountClosedException>(() => account.CloseWithCash(Booking, Owner, isAuthorized: true, maxPayout: 0m));
+        Assert.Throws<BankAccountClosedException>(() => open.TransferOut(Booking, Owner, isAuthorized: true, account, 10m));
+        Assert.Equal(100m, open.Balance);
+    }
 }

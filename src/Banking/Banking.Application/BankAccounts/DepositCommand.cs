@@ -1,9 +1,10 @@
 using ELifeRPG.Banking.Application.Common;
+using ELifeRPG.Banking.Domain.Events;
 using ELifeRPG.Banking.Domain.Exceptions;
 
 namespace ELifeRPG.Banking.Application.BankAccounts;
 
-public union DepositResult(DepositResult.Deposited, DepositResult.InvalidAmount, DepositResult.InvalidSource, DepositResult.MissingCharacter, DepositResult.BankAccountNotFound, DepositResult.ConcurrentModification, DepositResult.KeyReused)
+public union DepositResult(DepositResult.Deposited, DepositResult.InvalidAmount, DepositResult.InvalidSource, DepositResult.MissingCharacter, DepositResult.BankAccountNotFound, DepositResult.AccountClosed, DepositResult.ConcurrentModification, DepositResult.KeyReused)
 {
     public record Deposited(BankTransactionId TransactionId, decimal Amount, decimal Fee, decimal NewBalance);
 
@@ -17,6 +18,9 @@ public union DepositResult(DepositResult.Deposited, DepositResult.InvalidAmount,
     public record MissingCharacter;
 
     public record BankAccountNotFound;
+
+    /// <summary>The account is closed; see <see cref="ELifeRPG.Banking.Application.BankAccounts.CloseBankAccountCommand"/>.</summary>
+    public record AccountClosed;
 
     public record ConcurrentModification;
 
@@ -74,7 +78,16 @@ public sealed class DepositHandler(IBankAccountRepository bankAccountRepository,
         }
 
         var booking = Booking.New(gameServerId, request.Source);
-        var domainEvent = bankAccount.Deposit(booking, request.CharacterId, request.Amount);
+        BankAccountDeposited domainEvent;
+        try
+        {
+            domainEvent = bankAccount.Deposit(booking, request.CharacterId, request.Amount);
+        }
+        catch (BankAccountClosedException)
+        {
+            return new DepositResult.AccountClosed();
+        }
+
         bankAccountRepository.Append(request.BankAccountId, domainEvent);
         idempotent?.Record(bankAccountRepository, timeProvider, expiredReceiptExists, booking.TransactionId, domainEvent.Amount, domainEvent.Fee, bankAccount.Balance);
 

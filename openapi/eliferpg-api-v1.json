@@ -1721,6 +1721,107 @@
         }
       }
     },
+    "/api/bank-accounts/{bankAccountId}/close": {
+      "put": {
+        "tags": [
+          "Banking"
+        ],
+        "description": "Closes a personal bank account and, in the same booking, pays out its balance minus the fee: by transfer to targetBankAccountId (payout \"transfer\") or as whole tolars of cash up to maxPayout (payout \"cash\"). amount is the payout; the account ends at a zero balance and refuses every later booking.",
+        "operationId": "CloseBankAccount",
+        "parameters": [
+          {
+            "name": "bankAccountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "1 to 128 characters, unique per booking, scoped to the calling game server. Sending the same request again with the same key within 24 hours returns the first response and books nothing; the same key with a different body gets 422. See docs/banking.md.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseBankAccountRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/bank-accounts/{bankAccountId}/purchase-company-shares": {
       "put": {
         "tags": [
@@ -6389,7 +6490,8 @@
           "number",
           "balance",
           "transactionFeeBase",
-          "transactionFeeMultiplier"
+          "transactionFeeMultiplier",
+          "closed"
         ],
         "type": "object",
         "properties": {
@@ -6454,6 +6556,9 @@
               "string"
             ],
             "format": "double"
+          },
+          "closed": {
+            "type": "boolean"
           }
         }
       },
@@ -6876,6 +6981,44 @@
               "string"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "CloseBankAccountRequestDto": {
+        "required": [
+          "characterId",
+          "payout"
+        ],
+        "type": "object",
+        "properties": {
+          "characterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payout": {
+            "type": "string"
+          },
+          "targetBankAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "maxPayout": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

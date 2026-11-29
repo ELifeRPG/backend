@@ -13,6 +13,7 @@ public union WithdrawResult(
     WithdrawResult.BankAccountNotFound,
     WithdrawResult.NotAuthorized,
     WithdrawResult.InsufficientBalance,
+    WithdrawResult.AccountClosed,
     WithdrawResult.ConcurrentModification,
     WithdrawResult.KeyReused)
 {
@@ -29,6 +30,9 @@ public union WithdrawResult(
     public record NotAuthorized;
 
     public record InsufficientBalance;
+
+    /// <summary>The account is closed; see <see cref="ELifeRPG.Banking.Application.BankAccounts.CloseBankAccountCommand"/>.</summary>
+    public record AccountClosed;
 
     public record ConcurrentModification;
 
@@ -82,6 +86,10 @@ public sealed class WithdrawHandler(IBankAccountRepository bankAccountRepository
         try
         {
             domainEvent = bankAccount.Withdraw(booking, request.CharacterId, isAuthorized, request.Amount);
+        }
+        catch (BankAccountClosedException)
+        {
+            return new WithdrawResult.AccountClosed();
         }
         catch (BankAccountAuthorizationException)
         {

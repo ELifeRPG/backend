@@ -6,4 +6,5 @@ public enum BankAccountTransactionKind
     Withdrawn = 2,
     TransferredOut = 3,
     TransferredIn = 4,
+    Closed = 5,
 }

@@ -48,5 +48,14 @@ public sealed class BankingEndpointContractTests
 
         Assert.Equal(StatusCodes.Status400BadRequest, result.StatusCode);
     }
-}
 
+    [Fact]
+    public void AccountClosed_IsNotRetryable()
+    {
+        var problem = Assert.IsType<ProblemHttpResult>(BankingModule.AccountClosedProblem()).ProblemDetails;
+
+        Assert.Equal(StatusCodes.Status409Conflict, problem.Status);
+        Assert.Equal("account_closed", problem.Extensions["code"]);
+        Assert.Equal(false, problem.Extensions["retryable"]);
+    }
+}
