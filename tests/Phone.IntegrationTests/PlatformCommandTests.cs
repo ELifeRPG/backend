@@ -42,7 +42,7 @@ public sealed class PlatformCommandTests : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<IMediator>().Send(request, CancellationToken.None);
     }
 
-    private async Task<(PhoneDeviceId Id, PhoneNumber Number)> ProvisionPhone(CharacterId owner, string pin = Pin)
+    private async Task<(PhoneDeviceId Id, PhoneNumber Number)> ProvisionPhone(CharacterId owner, string? pin = Pin)
     {
         var result = await Send(new ProvisionPhoneCommand(owner, pin));
         return result is ProvisionPhoneResult.Provisioned provisioned
@@ -178,6 +178,114 @@ public sealed class PlatformCommandTests : IAsyncLifetime
         var result = await Send(new ChangePinCommand(phone.Id, new PhoneActor(owner), "abcd"));
 
         ExpectCase(result is ChangePinResult.InvalidPin, "InvalidPin", result);
+    }
+
+    [Fact]
+    public async Task ChangePin_ByTheOwnerWithoutTheCurrentPin_IsAllowed()
+    {
+        // What the mod's "Forgot PIN?" and first-launch setup rely on.
+        var owner = new CharacterId(Guid.NewGuid());
+        var phone = await ProvisionPhone(owner, pin: "4711");
+
+        var result = await Send(new ChangePinCommand(phone.Id, new PhoneActor(owner), "9876"));
+
+        ExpectCase(result is ChangePinResult.Changed, "Changed", result);
+        Assert.True((await Load(phone.Id)).SetupCompleted);
+    }
+
+    // --- No PIN, and setup ------------------------------------------------------------------
+
+    [Fact]
+    public async Task ProvisionPhone_WithoutAPin_StartsOpenAndNotSetUp()
+    {
+        var phone = await ProvisionPhone(new CharacterId(Guid.NewGuid()), pin: null);
+
+        var loaded = await Load(phone.Id);
+        Assert.False(loaded.HasPin);
+        Assert.False(loaded.SetupCompleted);
+
+        var stranger = new PhoneActor(new CharacterId(Guid.NewGuid()));
+        var result = await Send(new SetPhonePowerCommand(phone.Id, stranger, true));
+        ExpectCase(result is SetPhonePowerResult.PowerChanged, "PowerChanged", result);
+    }
+
+    [Fact]
+    public async Task RemovePin_OpensThePhoneToAnyoneAndMarksItSetUp()
+    {
+        var owner = new CharacterId(Guid.NewGuid());
+        var phone = await ProvisionPhone(owner, pin: "4711");
+
+        var removed = await Send(new RemovePinCommand(phone.Id, new PhoneActor(owner)));
+        ExpectCase(removed is RemovePinResult.Removed, "Removed", removed);
+
+        var loaded = await Load(phone.Id);
+        Assert.False(loaded.HasPin);
+        Assert.True(loaded.SetupCompleted);
+
+        var stranger = new PhoneActor(new CharacterId(Guid.NewGuid()));
+        var power = await Send(new SetPhonePowerCommand(phone.Id, stranger, true));
+        ExpectCase(power is SetPhonePowerResult.PowerChanged, "PowerChanged", power);
+
+        // Idempotent, so a retried request still succeeds.
+        var again = await Send(new RemovePinCommand(phone.Id, new PhoneActor(owner)));
+        ExpectCase(again is RemovePinResult.Removed, "Removed", again);
+    }
+
+    [Fact]
+    public async Task RemovePin_ByAStrangerWithTheWrongPin_IsRefused()
+    {
+        var phone = await ProvisionPhone(new CharacterId(Guid.NewGuid()), pin: "4711");
+
+        var result = await Send(new RemovePinCommand(phone.Id, new PhoneActor(new CharacterId(Guid.NewGuid()), "0000")));
+
+        ExpectCase(result is RemovePinResult.NotAuthorized, "NotAuthorized", result);
+        Assert.True((await Load(phone.Id)).HasPin);
+    }
+
+    // --- Unlock, and its attempt limit (needs Valkey) ----------------------------------------
+
+    [Fact]
+    public async Task UnlockPhone_ChecksTheStrangersPin()
+    {
+        var phone = await ProvisionPhone(new CharacterId(Guid.NewGuid()), pin: "4711");
+        var stranger = new CharacterId(Guid.NewGuid());
+
+        var wrong = await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(stranger, "0000")));
+        ExpectCase(wrong is UnlockPhoneResult.WrongPin, "WrongPin", wrong);
+
+        var right = await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(stranger, "4711")));
+        ExpectCase(right is UnlockPhoneResult.Unlocked, "Unlocked", right);
+    }
+
+    [Fact]
+    public async Task UnlockPhone_WithoutAPin_OpensForAnyone()
+    {
+        var phone = await ProvisionPhone(new CharacterId(Guid.NewGuid()), pin: null);
+
+        var result = await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(new CharacterId(Guid.NewGuid()))));
+
+        ExpectCase(result is UnlockPhoneResult.Unlocked, "Unlocked", result);
+    }
+
+    [Fact]
+    public async Task UnlockPhone_AfterTooManyWrongPins_RefusesEvenTheRightOne_ButNeverTheOwner()
+    {
+        var owner = new CharacterId(Guid.NewGuid());
+        var phone = await ProvisionPhone(owner, pin: "4711");
+
+        // Different characters on purpose: the limit is per phone, so switching characters buys
+        // no extra guesses.
+        for (var i = 0; i < PhoneUnlockAttempts.MaxFailures; i++)
+        {
+            var wrong = await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(new CharacterId(Guid.NewGuid()), "0000")));
+            ExpectCase(wrong is UnlockPhoneResult.WrongPin, "WrongPin", wrong);
+        }
+
+        var right = await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(new CharacterId(Guid.NewGuid()), "4711")));
+        Assert.True(right is UnlockPhoneResult.TooManyAttempts { RetryAfter.TotalSeconds: > 0 }, $"Expected TooManyAttempts, got {right}");
+
+        var byOwner = await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(owner)));
+        ExpectCase(byOwner is UnlockPhoneResult.Unlocked, "Unlocked", byOwner);
     }
 
     // --- Power and apps ---------------------------------------------------------------------

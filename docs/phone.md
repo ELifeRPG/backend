@@ -41,18 +41,34 @@ Two consequences worth internalising:
 
 ## The PIN
 
-Every phone is provisioned with a PIN: 4 to 8 digits, since it is typed on an in-game keypad.
+A PIN is 4 to 8 digits, since it is typed on an in-game keypad. It is optional: a phone may be
+provisioned without one, and its owner can remove it later (`DELETE /api/phones/{phoneId}/pin`). A
+phone with no PIN is open to whoever holds it.
 
-**The PIN is checked once, at power-on, not on every call.** `SetPhonePowerCommand` runs
-`PhoneAccessPolicy.IsAuthorized` — the registered owner outright, or the PIN from anyone else
-holding the handset — and every app operation then requires the phone to be powered on. Re-checking
+The one access rule is `PhoneDevice.Unlock(PhoneActor)`: the registered owner outright, any holder
+of a phone with no PIN, or anyone else with the right PIN. It lives on the aggregate because it
+needs nothing but the aggregate's own state; `ChangePin` and `RemovePin` enforce it themselves.
+
+`GET /api/phones/{phoneId}` returns `hasPin` and `setupCompleted` (never the PIN), so a phone the
+gameserver restores after a restart knows whether to start locked, show first-launch setup, or
+neither. Every new phone starts with `setupCompleted` false; the first PIN change or removal sets it.
+
+**The lock screen checks the PIN on the backend.** `POST /api/phones/{phoneId}/unlock` answers 204 or
+403 by the same rule, so the gameserver keeps no copy of the PIN. After 5 wrong PINs on a phone,
+every non-owner attempt is refused with 429 and `Retry-After` for 30 seconds, counted per phone so
+switching characters buys nothing. The counter lives in Valkey (`ConnectionStrings:PhoneCache`),
+so it survives a gameserver restart. The owner is never counted or refused: they could reset the
+PIN anyway, and counting them would let a thief lock them out.
+
+**Possession is checked once, at power-on, not on every call.** `SetPhonePowerCommand` runs
+`PhoneDevice.Unlock`, and every app operation then requires the phone to be powered on. Re-checking
 the actor per call would only re-prove what the power state already carries, so app operations name
 no acting character at all: they address a phone, and a powered-on phone is a usable phone.
 
 The platform commands that establish or change possession still take a `characterId`, and a
-`pin` when the caller is not the owner: provision, power, PIN change, preferences, and app install/uninstall.
-`POST /api/phones/{phoneId}/pin` takes the owner or the current PIN — so whoever picks up a phone and
-knows the PIN can lock the previous owner out.
+`pin` when the caller is not the owner: provision, power, PIN change and removal, preferences, and app
+install/uninstall. `POST /api/phones/{phoneId}/pin` takes the owner or the current PIN — so whoever
+picks up a phone and knows the PIN can lock the previous owner out, until the owner resets it.
 
 The trade-off, recorded deliberately: `IsPoweredOn` is durable rather than session-scoped, so it
 means "someone unlocked this at some point", not "just now". The in-game lock screen is the real
@@ -142,8 +158,8 @@ reinstalling brings them straight back.
    only when the phone itself is not usable. That is also what will let a Bank notification outlive
    Bank being uninstalled. The app chain is a thin wrapper over this one, adding only the install
    check.
-3. **The possession check**, `PhoneAccessPolicy.IsAuthorized` — ownership-or-PIN, used by the five
-   platform commands (provision, power, PIN change, app install/uninstall) instead of either chain
+3. **The possession check**, `PhoneDevice.Unlock` — owner, no PIN, or the right PIN, used by the
+   platform commands (power, PIN change and removal, preferences, app install/uninstall) instead of either chain
    above. It checks neither power nor an installed app, deliberately: you cannot require a phone to
    be switched on in order to switch it on. This is where possession is proven, and the other two
    chains lean on it having already run.
@@ -286,6 +302,8 @@ Platform            POST   /api/phones
                     GET    /api/characters/{characterId}/phones
                     POST   /api/phones/{phoneId}/power
                     POST   /api/phones/{phoneId}/pin
+                    DELETE /api/phones/{phoneId}/pin
+                    POST   /api/phones/{phoneId}/unlock
                     GET    /api/phones/{phoneId}/preferences
                     PATCH  /api/phones/{phoneId}/preferences
                     GET    /api/phones/{phoneId}/apps

@@ -4,11 +4,15 @@ namespace ELifeRPG.Phone.Domain.Devices.Events;
 
 /// <summary>
 /// Provisioning mints the number as part of the handset. There is no separate "number issued" event
-/// any more, because there is no separate thing to issue it to.
+/// any more, because there is no separate thing to issue it to. <c>Pin</c> is empty for a phone
+/// provisioned without one.
 /// </summary>
 public sealed record PhoneDeviceProvisioned(PhoneDeviceId Id, PhoneNumber Number, string Pin, CharacterId RegisteredTo);
 
 public sealed record PhonePinChanged(PhoneDeviceId Id, string Pin);
+
+/// <summary>The owner chose no PIN, or took one off: anyone holding the phone may now use it.</summary>
+public sealed record PhonePinRemoved(PhoneDeviceId Id);
 
 public sealed record PhoneDevicePoweredOn(PhoneDeviceId Id);
 

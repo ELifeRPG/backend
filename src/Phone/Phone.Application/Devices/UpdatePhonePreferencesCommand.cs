@@ -48,7 +48,7 @@ public sealed class UpdatePhonePreferencesHandler(
             return new UpdatePhonePreferencesResult.PhoneNotFound();
         }
 
-        if (!PhoneAccessPolicy.IsAuthorized(phone, request.Actor))
+        if (!phone.Unlock(request.Actor))
         {
             return new UpdatePhonePreferencesResult.NotAuthorized();
         }

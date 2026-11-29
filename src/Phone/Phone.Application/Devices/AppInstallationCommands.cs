@@ -46,7 +46,7 @@ public sealed class InstallAppHandler(IPhoneDeviceRepository phoneRepository)
             return new InstallAppResult.PhoneNotFound();
         }
 
-        if (!PhoneAccessPolicy.IsAuthorized(phone, request.Actor))
+        if (!phone.Unlock(request.Actor))
         {
             return new InstallAppResult.NotAuthorized();
         }
@@ -111,7 +111,7 @@ public sealed class UninstallAppHandler(IPhoneDeviceRepository phoneRepository)
             return new UninstallAppResult.PhoneNotFound();
         }
 
-        if (!PhoneAccessPolicy.IsAuthorized(phone, request.Actor))
+        if (!phone.Unlock(request.Actor))
         {
             return new UninstallAppResult.NotAuthorized();
         }

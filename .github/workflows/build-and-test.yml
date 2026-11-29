@@ -44,6 +44,7 @@ jobs:
       ASPNETCORE_ENVIRONMENT: Development
       ELIFERPG_TEST_DB: Host=localhost;Port=5433;Database=postgres;Username=postgres;Password=supersecret
       ELIFERPG_TEST_KEYCLOAK_URL: http://localhost:8180/
+      ELIFERPG_TEST_VALKEY: localhost:6380
 
     steps:
       - uses: actions/checkout@v7
@@ -52,8 +53,8 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Start Postgres and Keycloak
-        run: docker compose up -d --wait postgres keycloak
+      - name: Start Postgres, Keycloak and Valkey
+        run: docker compose up -d --wait postgres keycloak valkey
 
       - name: Restore
         run: dotnet restore ELifeRPG.Core.slnx
@@ -76,7 +77,7 @@ jobs:
 
       - name: Stack logs
         if: failure()
-        run: docker compose logs postgres keycloak
+        run: docker compose logs postgres keycloak valkey
 
   image:
     needs: [build-and-test, integration-tests]

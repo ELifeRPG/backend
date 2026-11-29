@@ -2884,7 +2884,7 @@
         "tags": [
           "Phone"
         ],
-        "description": "Provisions a phone with a fresh number and a PIN, registered to a character. Ships powered off, with its system apps installed.",
+        "description": "Provisions a phone with a fresh number, registered to a character. The PIN is optional: without one the phone starts with no PIN (hasPin false), and every new phone starts with setupCompleted false. Ships powered off, with its system apps installed.",
         "operationId": "ProvisionPhone",
         "requestBody": {
           "content": {
@@ -2970,7 +2970,7 @@
         "tags": [
           "Phone"
         ],
-        "description": "Gets a phone, including its number, status, blocklist and preferences. Never its PIN.",
+        "description": "Gets a phone, including its number, status, blocklist and preferences, whether it has a PIN, and whether it has been set up. Never the PIN itself.",
         "operationId": "GetPhone",
         "parameters": [
           {
@@ -3196,7 +3196,7 @@
         "tags": [
           "Phone"
         ],
-        "description": "Sets a new PIN. Takes the owner, or the current PIN from whoever else is holding the phone.",
+        "description": "Sets a new PIN and marks the phone as set up. Takes the owner (no current PIN needed), or the current PIN from whoever else is holding the phone; anyone may set one on a phone with no PIN.",
         "operationId": "ChangePhonePin",
         "parameters": [
           {
@@ -3252,6 +3252,153 @@
           },
           "410": {
             "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Phone"
+        ],
+        "description": "Removes the PIN, leaving the phone open to whoever holds it, and marks it as set up. Same gate as changing the PIN. Idempotent.",
+        "operationId": "RemovePhonePin",
+        "parameters": [
+          {
+            "name": "phoneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "characterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pin",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/phones/{phoneId}/unlock": {
+      "post": {
+        "tags": [
+          "Phone"
+        ],
+        "description": "Checks a PIN typed on the lock screen. 204 if the phone opens: always for its owner, always when it has no PIN, otherwise only with the right PIN (403). After 5 wrong PINs the phone refuses every non-owner attempt for 30 seconds with a 429 and Retry-After; the owner is never counted or refused.",
+        "operationId": "UnlockPhone",
+        "parameters": [
+          {
+            "name": "phoneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockPhoneRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before resending this request unmodified.",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7741,6 +7888,8 @@
           "registeredTo",
           "status",
           "isPoweredOn",
+          "hasPin",
+          "setupCompleted",
           "blockedNumbers",
           "installedApps",
           "preferences"
@@ -7762,6 +7911,12 @@
             "type": "string"
           },
           "isPoweredOn": {
+            "type": "boolean"
+          },
+          "hasPin": {
+            "type": "boolean"
+          },
+          "setupCompleted": {
             "type": "boolean"
           },
           "blockedNumbers": {
@@ -7964,8 +8119,7 @@
       },
       "ProvisionPhoneRequestDto": {
         "required": [
-          "characterId",
-          "pin"
+          "characterId"
         ],
         "type": "object",
         "properties": {
@@ -7974,7 +8128,10 @@
             "format": "uuid"
           },
           "pin": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8877,6 +9034,24 @@
             "format": "date-time"
           },
           "sampleContext": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UnlockPhoneRequestDto": {
+        "required": [
+          "characterId"
+        ],
+        "type": "object",
+        "properties": {
+          "characterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pin": {
             "type": [
               "null",
               "string"

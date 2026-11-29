@@ -6,6 +6,9 @@ namespace ELifeRPG.Phone.Api.Devices;
 /// <summary>
 /// Note what is absent: <c>Pin</c>. It is never returned by any read, moderation included — a read
 /// endpoint that echoed it would hand every holder of `phone:read` the key to every handset.
+/// <paramref name="HasPin"/> and <paramref name="SetupCompleted"/> say only whether there is one and
+/// whether the owner has chosen yet, which is what a restored phone needs to decide between the lock
+/// screen, the setup screen, or neither.
 /// </summary>
 public sealed record PhoneDto(
     Guid Id,
@@ -13,6 +16,8 @@ public sealed record PhoneDto(
     Guid RegisteredTo,
     string Status,
     bool IsPoweredOn,
+    bool HasPin,
+    bool SetupCompleted,
     IReadOnlyList<string> BlockedNumbers,
     IReadOnlyList<string> InstalledApps,
     PhonePreferencesDto Preferences)
@@ -23,6 +28,8 @@ public sealed record PhoneDto(
         source.RegisteredTo.Value,
         source.Status.ToString(),
         source.IsPoweredOn,
+        source.HasPin,
+        source.SetupCompleted,
         [.. source.BlockedNumbers.Select(number => number.Value)],
         [.. source.InstalledApps.Select(app => app.Key.ToString())],
         PhonePreferencesDto.Create(preferences));
@@ -56,7 +63,8 @@ public sealed record UpdatePhonePreferencesRequestDto(
         new(phoneId, new PhoneActor(new CharacterId(CharacterId), Pin), LayoutVersion, HomeLayout, Wallpaper, DoNotDisturb);
 }
 
-public sealed record ProvisionPhoneRequestDto(Guid CharacterId, string Pin)
+/// <summary><paramref name="Pin"/> may be omitted or empty for a phone with no PIN.</summary>
+public sealed record ProvisionPhoneRequestDto(Guid CharacterId, string? Pin = null)
 {
     public ProvisionPhoneCommand ToCommand() => new(new CharacterId(CharacterId), Pin);
 }
@@ -91,6 +99,12 @@ public sealed record SetPhonePowerRequestDto(Guid CharacterId, bool IsPoweredOn,
 }
 
 public sealed record ChangePinRequestDto(Guid CharacterId, string NewPin, string? Pin = null)
+{
+    public PhoneActor ToActor() => new(new CharacterId(CharacterId), Pin);
+}
+
+/// <summary>Named for the phone for the same OpenAPI reason as <see cref="PhoneActorRequestDto"/>.</summary>
+public sealed record UnlockPhoneRequestDto(Guid CharacterId, string? Pin = null)
 {
     public PhoneActor ToActor() => new(new CharacterId(CharacterId), Pin);
 }

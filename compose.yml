@@ -63,6 +63,20 @@ services:
     networks:
       - core
 
+  # Short-lived shared state that does not belong in Postgres — today the phone lock screen's
+  # wrong-PIN counter (ConnectionStrings:PhoneCache).
+  valkey:
+    image: valkey/valkey:8
+    ports:
+      - "6380:6379" # host 6379 kept free for a locally installed Redis/Valkey
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - core
+
   otel-collector:
     image: otel/opentelemetry-collector-contrib:latest
     command: ["--config=/etc/otelcol-contrib/config.yaml"]

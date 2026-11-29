@@ -8,6 +8,7 @@ using ELifeRPG.Phone.Infrastructure.Common;
 using ELifeRPG.Shared.Infrastructure;
 using JasperFx.Events.Projections;
 using Marten;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -49,6 +50,17 @@ public static class PhoneInfrastructureExtensions
             options.Schema.For<PhoneCall>().Index(x => x.CalleePhoneIdValue);
         });
 
+        // Valkey, through the Redis client. Guarded so a test can register its own IDistributedCache
+        // first; the client connects on first use, so build-time OpenAPI generation needs no server.
+        if (!services.Any(descriptor => descriptor.ServiceType == typeof(IDistributedCache)))
+        {
+            services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = configuration.GetConnectionString("PhoneCache");
+                options.InstanceName = "eliferpg:";
+            });
+        }
+
         // Injected rather than called statically so the rate-limit window is testable without waiting
         // a real minute.
         services.TryAddSingleton(TimeProvider.System);
@@ -63,6 +75,7 @@ public static class PhoneInfrastructureExtensions
         services.TryAddScoped<IPhoneNotificationRepository, MartenPhoneNotificationRepository>();
         services.TryAddScoped<IPhoneCallRepository, MartenPhoneCallRepository>();
         services.TryAddScoped<IPhoneSendWindowRepository, MartenPhoneSendWindowRepository>();
+        services.TryAddScoped<IPhoneUnlockAttemptsRepository, DistributedCachePhoneUnlockAttemptsRepository>();
         services.TryAddScoped<IPhoneModerationRepository, MartenPhoneModerationRepository>();
 
         return services;

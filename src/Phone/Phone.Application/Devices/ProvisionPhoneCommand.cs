@@ -22,7 +22,8 @@ public union ProvisionPhoneResult(
 /// and seat, so a character who wants two numbers provisions two phones.
 ///
 /// The PIN is what a character other than <paramref name="RegisteredTo"/> needs in order to use it.
-/// The owner never supplies one — see <c>PhoneActor</c>.
+/// The owner never supplies one — see <c>PhoneDevice.Unlock</c>. It may be left out: the phone then
+/// starts with no PIN and not set up, and its owner picks one, or none, on first launch.
 ///
 /// TODO(inventory): this is the only way a phone comes into existence today, because eliferpg-core
 /// has no per-character inventory to hand one over through. Shops can sell a phone Item, but nothing
@@ -36,7 +37,7 @@ public union ProvisionPhoneResult(
 /// operations rather than separate API calls. That is also the point at which the PIN starts to
 /// matter in earnest: a looted handset is usable by whoever knows it.
 /// </summary>
-public sealed record ProvisionPhoneCommand(CharacterId RegisteredTo, string Pin) : IRequest<ProvisionPhoneResult>;
+public sealed record ProvisionPhoneCommand(CharacterId RegisteredTo, string? Pin) : IRequest<ProvisionPhoneResult>;
 
 public sealed class ProvisionPhoneHandler(IPhoneDeviceRepository phoneRepository)
     : IRequestHandler<ProvisionPhoneCommand, ProvisionPhoneResult>
@@ -50,7 +51,7 @@ public sealed class ProvisionPhoneHandler(IPhoneDeviceRepository phoneRepository
         string pin;
         try
         {
-            pin = PhoneDevice.EnsurePin(request.Pin);
+            pin = PhoneDevice.NormalizeProvisionPin(request.Pin);
         }
         catch (InvalidPhonePinException exception)
         {

@@ -24,6 +24,7 @@ internal static class TestServices
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:PhoneDatabase"] = database,
+                ["ConnectionStrings:PhoneCache"] = Env("ELIFERPG_TEST_VALKEY", "valkey:6379"),
                 ["ConnectionStrings:AccountDatabase"] = database,
                 // Unused by the hive-settings path, but AddAccountInfrastructure wires the Keycloak
                 // provisioning client up front and will not resolve without them.
@@ -53,7 +54,7 @@ internal static class TestServices
     }
 
     // The defaults are the devcontainer's view of the Compose stack (README.md). The env overrides
-    // exist so the same tests can run from the host, where Postgres is published on 5433.
+    // exist so the same tests can run from the host, where Postgres is published on 5433 and Valkey on 6380.
     private static string Env(string key, string fallback)
         => Environment.GetEnvironmentVariable(key) is { Length: > 0 } value ? value : fallback;
 }

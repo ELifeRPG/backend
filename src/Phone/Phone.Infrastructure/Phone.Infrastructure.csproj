@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageReference Include="Marten" />
     <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
   </ItemGroup>
 
   <ItemGroup>

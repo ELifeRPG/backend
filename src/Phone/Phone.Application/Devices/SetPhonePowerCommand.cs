@@ -36,7 +36,7 @@ public sealed class SetPhonePowerHandler(IPhoneDeviceRepository phoneRepository,
             return new SetPhonePowerResult.PhoneNotFound();
         }
 
-        if (!PhoneAccessPolicy.IsAuthorized(phone, request.Actor))
+        if (!phone.Unlock(request.Actor))
         {
             return new SetPhonePowerResult.NotAuthorized();
         }
