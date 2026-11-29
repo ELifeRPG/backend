@@ -66,7 +66,7 @@ services:
   # Short-lived shared state that does not belong in Postgres — today the phone lock screen's
   # wrong-PIN counter (ConnectionStrings:PhoneCache).
   valkey:
-    image: valkey/valkey:8
+    image: valkey/valkey:9
     ports:
       - "6380:6379" # host 6379 kept free for a locally installed Redis/Valkey
     healthcheck:
