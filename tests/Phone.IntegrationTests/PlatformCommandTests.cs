@@ -288,6 +288,25 @@ public sealed class PlatformCommandTests : IAsyncLifetime
         ExpectCase(byOwner is UnlockPhoneResult.Unlocked, "Unlocked", byOwner);
     }
 
+    [Fact]
+    public async Task UnlockPhone_AfterThePinIsRemovedDuringALockout_OpensForAnyone()
+    {
+        // A phone with no PIN is open to whoever holds it, so a lockout left over from guessing the
+        // old PIN must not outlive the PIN itself.
+        var owner = new CharacterId(Guid.NewGuid());
+        var phone = await ProvisionPhone(owner, pin: "4711");
+        for (var i = 0; i < PhoneUnlockAttempts.MaxFailures; i++)
+        {
+            await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(new CharacterId(Guid.NewGuid()), "0000")));
+        }
+
+        var removed = await Send(new RemovePinCommand(phone.Id, new PhoneActor(owner)));
+        ExpectCase(removed is RemovePinResult.Removed, "Removed", removed);
+
+        var result = await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(new CharacterId(Guid.NewGuid()))));
+        ExpectCase(result is UnlockPhoneResult.Unlocked, "Unlocked", result);
+    }
+
     // --- Power and apps ---------------------------------------------------------------------
 
     [Fact]
