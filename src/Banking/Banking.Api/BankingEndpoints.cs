@@ -399,14 +399,9 @@ public static class BankingModule
                         title: "Only the owner can close a personal account; company accounts can't be closed yet",
                         statusCode: StatusCodes.Status403Forbidden),
                     CloseBankAccountResult.AccountClosed => AccountClosedProblem(),
-                    CloseBankAccountResult.BalanceNegative => Results.Problem(
-                        title: "The account has a negative balance; settle the debt before closing it",
-                        statusCode: StatusCodes.Status409Conflict,
-                        extensions: new Dictionary<string, object?> { ["code"] = "balance_negative", ["retryable"] = false }),
-                    CloseBankAccountResult.PayoutAboveMaximum => Results.Problem(
-                        title: "The cash payout is above maxPayout",
-                        statusCode: StatusCodes.Status409Conflict,
-                        extensions: new Dictionary<string, object?> { ["code"] = "payout_above_max", ["retryable"] = false }),
+                    CloseBankAccountResult.AccountIsShopPayout => AccountIsShopPayoutProblem(),
+                    CloseBankAccountResult.BalanceNegative => BalanceNegativeProblem(),
+                    CloseBankAccountResult.PayoutAboveMaximum => PayoutAboveMaxProblem(),
                     CloseBankAccountResult.ConcurrentModification => ConcurrentModificationProblem(),
                     CloseBankAccountResult.KeyReused => IdempotencyKeyReusedProblem(),
                 };
@@ -477,6 +472,21 @@ public static class BankingModule
         title: "The bank account is closed",
         statusCode: StatusCodes.Status409Conflict,
         extensions: new Dictionary<string, object?> { ["code"] = "account_closed", ["retryable"] = false });
+
+    internal static IResult AccountIsShopPayoutProblem() => Results.Problem(
+        title: "The account is a shop's payout account and can't be closed",
+        statusCode: StatusCodes.Status409Conflict,
+        extensions: new Dictionary<string, object?> { ["code"] = "account_is_shop_payout", ["retryable"] = false });
+
+    internal static IResult BalanceNegativeProblem() => Results.Problem(
+        title: "The account has a negative balance; settle the debt before closing it",
+        statusCode: StatusCodes.Status409Conflict,
+        extensions: new Dictionary<string, object?> { ["code"] = "balance_negative", ["retryable"] = false });
+
+    internal static IResult PayoutAboveMaxProblem() => Results.Problem(
+        title: "The cash payout is above maxPayout",
+        statusCode: StatusCodes.Status409Conflict,
+        extensions: new Dictionary<string, object?> { ["code"] = "payout_above_max", ["retryable"] = false });
 
     internal static IResult ConcurrentModificationProblem() => Results.Problem(
         title: "Another operation already committed against this account",

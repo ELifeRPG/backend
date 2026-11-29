@@ -72,12 +72,17 @@ public static class ShopModule
                         opened, request, await currentGameServer.GetIdAsync(cancellationToken))),
                     OpenShopResult.CharacterNotFound => Results.Problem(title: "Character not found", statusCode: StatusCodes.Status404NotFound),
                     OpenShopResult.CompanyNotFound => Results.Problem(title: "Company not found", statusCode: StatusCodes.Status404NotFound),
+                    OpenShopResult.PayoutAccountClosed => Results.Problem(
+                        title: "The payout bank account is closed",
+                        statusCode: StatusCodes.Status409Conflict,
+                        extensions: new Dictionary<string, object?> { ["code"] = "account_closed", ["retryable"] = false }),
                 };
             })
             .RequireAuthorization(ShopsManagePolicy)
             .Produces<ShopDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("OpenShop")
             .WithDescription("Opens a shop for a character (Personal) or a company (Corporate) — provide exactly one of ownerCharacterId/ownerCompanyId matching ownerType.");
 

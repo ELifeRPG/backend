@@ -58,4 +58,23 @@ public sealed class BankingEndpointContractTests
         Assert.Equal("account_closed", problem.Extensions["code"]);
         Assert.Equal(false, problem.Extensions["retryable"]);
     }
+
+    [Theory]
+    [InlineData("payout_above_max")]
+    [InlineData("balance_negative")]
+    [InlineData("account_is_shop_payout")]
+    public void CloseRefusals_AreNotRetryable(string code)
+    {
+        var result = code switch
+        {
+            "payout_above_max" => BankingModule.PayoutAboveMaxProblem(),
+            "balance_negative" => BankingModule.BalanceNegativeProblem(),
+            _ => BankingModule.AccountIsShopPayoutProblem(),
+        };
+        var problem = Assert.IsType<ProblemHttpResult>(result).ProblemDetails;
+
+        Assert.Equal(StatusCodes.Status409Conflict, problem.Status);
+        Assert.Equal(code, problem.Extensions["code"]);
+        Assert.Equal(false, problem.Extensions["retryable"]);
+    }
 }

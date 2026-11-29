@@ -26,6 +26,7 @@ public static class ShopInfrastructureExtensions
         });
 
         services.TryAddScoped<IShopRepository, MartenShopRepository>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ELifeRPG.Banking.Application.Common.IShopPayoutAccounts, ShopPayoutAccounts>());
         services.TryAddScoped<IShopListingRepository, MartenShopListingRepository>();
         services.TryAddScoped<ITransactionParticipant<IShopListingRepository>, MartenShopListingParticipant>();
 

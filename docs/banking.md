@@ -143,6 +143,7 @@ below the base fee pays out `0` and the fee takes the rest. A zero balance close
 | `403` | | Not the owner, or a Corporate account |
 | `404` | | The account or the target doesn't exist |
 | `409` | `account_closed` | The account or the target is already closed |
+| `409` | `account_is_shop_payout` | The account is a shop's payout account. A shop can't change its payout account yet, so closing it would leave the shop unable to sell |
 | `409` | `payout_above_max` | The cash payout is above `maxPayout`. The game server checks the balance first, but money can arrive in between |
 | `409` | `balance_negative` | The balance is below zero. The debt has to be settled first, whatever caused it |
 | `409` | `concurrent_modification` | Another booking on the account or the target committed first; resend |

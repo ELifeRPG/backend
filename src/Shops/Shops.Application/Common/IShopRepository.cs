@@ -8,6 +8,8 @@ public interface IShopRepository
 
     ValueTask<IReadOnlyList<Shop>> FindAllAsync(CancellationToken cancellationToken);
 
+    ValueTask<bool> AnyWithPayoutAccountAsync(BankAccountId bankAccountId, CancellationToken cancellationToken);
+
     void StartStream(Shop shop, ShopOpened domainEvent);
 
     ValueTask SaveChangesAsync(CancellationToken cancellationToken);

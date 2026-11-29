@@ -10,7 +10,7 @@ public sealed record CloseBankAccountRequestDto
     /// <summary>For a transfer: a different, open account, at this bank or any other.</summary>
     public Guid? TargetBankAccountId { get; init; }
 
-    /// <summary>For cash: the most the game server can hand over right now, in whole cents. A larger payout is refused.</summary>
+    /// <summary>For cash: the most the game server can hand over right now, in tolars with at most two decimals (100000 is Ŧ100,000). A larger payout is refused.</summary>
     public decimal? MaxPayout { get; init; }
 
     /// <summary>Optional free-form origin of the booking, such as the clerk's id; up to 128 characters. Shown on the ledger row.</summary>

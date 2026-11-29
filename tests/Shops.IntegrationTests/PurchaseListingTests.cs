@@ -658,6 +658,60 @@ public sealed class PurchaseListingTests : IAsyncLifetime
         Assert.Equal(new OriginRef("Shops", listingId.Value.ToString()), stored.OriginRef);
     }
 
+    [Fact]
+    public async Task Purchase_WithAClosedBuyerAccount_ReturnsAccountClosedAndChangesNothing()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var sellerId = await CreateCharacterAsync(mediator);
+        var (shopId, listingId, _) = await OpenShopWithListingAsync(mediator, sellerId, price: 5m, stock: 10);
+        var payoutAccountId = await GetShopPayoutAccountIdAsync(mediator, shopId);
+        var buyerId = await CreateCharacterAsync(mediator);
+        var buyerAccountId = await OpenPersonalBankAccountAsync(mediator, buyerId);
+        var closed = await mediator.Send(new CloseBankAccountCommand(buyerAccountId, buyerId, ClosingPayout.Cash, null, 0m));
+        Assert.True(closed is CloseBankAccountResult.Closed, $"Expected Closed, got {closed}");
+        var payoutBalanceBefore = await GetBalanceAsync(mediator, payoutAccountId);
+
+        var result = await mediator.Send(new PurchaseListingCommand(shopId, listingId, 2, buyerId, buyerAccountId));
+
+        Assert.True(result is PurchaseListingResult.AccountClosed, $"Expected AccountClosed, got {result}");
+        Assert.Equal(payoutBalanceBefore, await GetBalanceAsync(mediator, payoutAccountId));
+        var shopQuery = await mediator.Send(new ShopQuery(shopId));
+        var found = shopQuery is ShopQueryResult.Found f ? f : throw new InvalidOperationException($"Expected Found, got {shopQuery}");
+        Assert.Equal(10, Assert.Single(found.Listings).Stock);
+    }
+
+    [Fact]
+    public async Task CloseBankAccount_ThatIsAShopsPayoutAccount_IsRefusedAndChangesNothing()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var sellerId = await CreateCharacterAsync(mediator);
+        var (shopId, _, _) = await OpenShopWithListingAsync(mediator, sellerId, price: 5m, stock: 10);
+        var payoutAccountId = await GetShopPayoutAccountIdAsync(mediator, shopId);
+        await mediator.Send(new DepositCommand(payoutAccountId, Depositor, 100m));
+        var balanceBefore = await GetBalanceAsync(mediator, payoutAccountId);
+
+        var result = await mediator.Send(new CloseBankAccountCommand(payoutAccountId, sellerId, ClosingPayout.Cash, null, 100_000m));
+
+        Assert.True(result is CloseBankAccountResult.AccountIsShopPayout, $"Expected AccountIsShopPayout, got {result}");
+        Assert.Equal(balanceBefore, await GetBalanceAsync(mediator, payoutAccountId));
+    }
+
+    [Fact]
+    public async Task OpenShop_WithAClosedPayoutAccount_ReturnsPayoutAccountClosed()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var sellerId = await CreateCharacterAsync(mediator);
+        var payoutAccountId = await OpenPersonalBankAccountAsync(mediator, sellerId);
+        await mediator.Send(new CloseBankAccountCommand(payoutAccountId, sellerId, ClosingPayout.Cash, null, 0m));
+
+        var result = await mediator.Send(new OpenShopCommand(ShopOwnerType.Personal, sellerId, null, "Closed Account Shop", payoutAccountId));
+
+        Assert.True(result is OpenShopResult.PayoutAccountClosed, $"Expected PayoutAccountClosed, got {result}");
+    }
+
     // Accounts come from portal signup now, not from joining the gameserver:
     // CreateSessionCommand no longer creates one. See TestAccounts.
     private async Task<AccountId> CreateActiveAccountAsync()

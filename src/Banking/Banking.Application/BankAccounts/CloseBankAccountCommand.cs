@@ -13,6 +13,7 @@ public union CloseBankAccountResult(
     CloseBankAccountResult.TargetBankAccountNotFound,
     CloseBankAccountResult.NotAuthorized,
     CloseBankAccountResult.AccountClosed,
+    CloseBankAccountResult.AccountIsShopPayout,
     CloseBankAccountResult.BalanceNegative,
     CloseBankAccountResult.PayoutAboveMaximum,
     CloseBankAccountResult.ConcurrentModification,
@@ -39,6 +40,9 @@ public union CloseBankAccountResult(
 
     /// <summary>The account or the target is already closed.</summary>
     public record AccountClosed;
+
+    /// <summary>The account is a shop's payout account, see <see cref="IShopPayoutAccounts"/>.</summary>
+    public record AccountIsShopPayout;
 
     public record BalanceNegative;
 
@@ -71,7 +75,12 @@ public sealed record CloseBankAccountCommand(
     string? IdempotencyKey = null)
     : IRequest<CloseBankAccountResult>;
 
-public sealed class CloseBankAccountHandler(IBankAccountRepository bankAccountRepository, IMediator mediator, ICurrentGameServer currentGameServer, TimeProvider timeProvider)
+public sealed class CloseBankAccountHandler(
+    IBankAccountRepository bankAccountRepository,
+    IMediator mediator,
+    ICurrentGameServer currentGameServer,
+    TimeProvider timeProvider,
+    IEnumerable<IShopPayoutAccounts> shopPayoutAccounts)
     : IRequestHandler<CloseBankAccountCommand, CloseBankAccountResult>
 {
     public async ValueTask<CloseBankAccountResult> Handle(CloseBankAccountCommand request, CancellationToken cancellationToken)
@@ -143,6 +152,16 @@ public sealed class CloseBankAccountHandler(IBankAccountRepository bankAccountRe
         catch (PayoutAboveMaximumException)
         {
             return new CloseBankAccountResult.PayoutAboveMaximum();
+        }
+
+        // Checked once the close itself would succeed, so a non-owner still gets NotAuthorized. Nothing is
+        // saved yet, so returning here books nothing.
+        foreach (var shops in shopPayoutAccounts)
+        {
+            if (await shops.IsPayoutAccountAsync(request.BankAccountId, cancellationToken))
+            {
+                return new CloseBankAccountResult.AccountIsShopPayout();
+            }
         }
 
         bankAccountRepository.Append(request.BankAccountId, closedEvent);
