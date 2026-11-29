@@ -277,7 +277,6 @@ public static class ShopModule
                     PurchaseListingResult.BuyerAccountNotFound => Results.Problem(title: "Buyer bank account not found", statusCode: StatusCodes.Status404NotFound),
                     PurchaseListingResult.InsufficientStock => Results.Problem(title: "Not enough stock", statusCode: StatusCodes.Status409Conflict),
                     PurchaseListingResult.InsufficientBalance => Results.Problem(title: "Insufficient balance", statusCode: StatusCodes.Status409Conflict),
-                    // Same code as the banking endpoints give for a closed account (docs/banking.md).
                     PurchaseListingResult.AccountClosed => Results.Problem(
                         title: "The buyer's account or the shop's payout account is closed",
                         statusCode: StatusCodes.Status409Conflict,
