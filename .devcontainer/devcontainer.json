@@ -7,7 +7,7 @@
   ],
   "service": "workspace",
   "workspaceFolder": "/workspace",
-  "runServices": ["postgres", "keycloak"],
+  "runServices": ["postgres", "keycloak", "valkey"],
   "initializeCommand": "bash .devcontainer/initialize.sh",
   "shutdownAction": "stopCompose"
 }

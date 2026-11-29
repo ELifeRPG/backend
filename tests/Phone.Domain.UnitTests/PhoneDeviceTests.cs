@@ -59,34 +59,102 @@ public class PhoneDeviceTests
         Assert.Throws<InvalidPhonePinException>(() => PhoneDevice.EnsurePin(pin));
     }
 
+    private static PhoneActor Stranger(string? pin = null) => new(new CharacterId(Guid.NewGuid()), pin);
+
+    private static PhoneActor OwnerOf(PhoneDevice phone) => new(phone.RegisteredTo);
+
     [Fact]
-    public void HasPin_MatchesTheStoredPinExactly()
+    public void Unlock_ForAStranger_NeedsTheStoredPinExactly()
     {
         var phone = Phone(pin: "4711");
 
-        Assert.True(phone.HasPin("4711"));
-        Assert.False(phone.HasPin("4712"));
+        Assert.True(phone.Unlock(Stranger("4711")));
+        Assert.False(phone.Unlock(Stranger("4712")));
+        Assert.False(phone.Unlock(Stranger("471")));
     }
 
     [Fact]
-    public void HasPin_ForAnAbsentCandidate_IsFalse()
+    public void Unlock_ForAStrangerWithoutACandidate_IsFalse()
     {
         // Guards the guard chain: an omitted PIN must never satisfy a comparison by being empty.
         var phone = Phone();
 
-        Assert.False(phone.HasPin(null));
-        Assert.False(phone.HasPin(string.Empty));
+        Assert.False(phone.Unlock(Stranger()));
+        Assert.False(phone.Unlock(Stranger(string.Empty)));
     }
 
     [Fact]
-    public void ChangePin_ReplacesIt()
+    public void Unlock_ForTheOwner_NeedsNoPin()
+    {
+        var phone = Phone(pin: "4711");
+
+        Assert.True(phone.Unlock(OwnerOf(phone)));
+        Assert.True(phone.Unlock(OwnerOf(phone) with { Pin = "0000" }));
+    }
+
+    [Fact]
+    public void Unlock_WithoutAPin_IsOpenToAnyone()
+    {
+        var phone = Phone(pin: string.Empty);
+
+        Assert.False(phone.HasPin);
+        Assert.True(phone.Unlock(Stranger()));
+        Assert.True(phone.Unlock(Stranger("1234")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void NormalizeProvisionPin_LeavesAnAbsentPinEmpty(string? pin)
+    {
+        Assert.Equal(string.Empty, PhoneDevice.NormalizeProvisionPin(pin));
+    }
+
+    [Fact]
+    public void NormalizeProvisionPin_StillValidatesASuppliedPin()
+    {
+        Assert.Equal("1234", PhoneDevice.NormalizeProvisionPin("1234"));
+        Assert.Throws<InvalidPhonePinException>(() => PhoneDevice.NormalizeProvisionPin("12a"));
+    }
+
+    [Fact]
+    public void Create_StartsNotSetUp_WithOrWithoutAPin()
+    {
+        Assert.False(Phone(pin: "1234").SetupCompleted);
+        Assert.True(Phone(pin: "1234").HasPin);
+        Assert.False(Phone(pin: string.Empty).SetupCompleted);
+    }
+
+    [Fact]
+    public void ChangePin_ReplacesItAndMarksThePhoneSetUp()
     {
         var phone = Phone(pin: "1234");
 
-        phone.ChangePin("9876");
+        phone.ChangePin(OwnerOf(phone), "9876");
 
-        Assert.True(phone.HasPin("9876"));
-        Assert.False(phone.HasPin("1234"));
+        Assert.True(phone.Unlock(Stranger("9876")));
+        Assert.False(phone.Unlock(Stranger("1234")));
+        Assert.True(phone.SetupCompleted);
+    }
+
+    [Fact]
+    public void ChangePin_ByAStrangerWithTheCurrentPin_IsAllowed()
+    {
+        var phone = Phone(pin: "1234");
+
+        phone.ChangePin(Stranger("1234"), "9876");
+
+        Assert.True(phone.Unlock(Stranger("9876")));
+    }
+
+    [Fact]
+    public void ChangePin_ByAStrangerWithoutTheCurrentPin_ThrowsNotAuthorized()
+    {
+        var phone = Phone(pin: "1234");
+
+        Assert.Throws<PhoneNotAuthorizedException>(() => phone.ChangePin(Stranger("0000"), "9876"));
+        Assert.True(phone.Unlock(Stranger("1234")));
+        Assert.False(phone.SetupCompleted);
     }
 
     [Fact]
@@ -94,8 +162,8 @@ public class PhoneDeviceTests
     {
         var phone = Phone(pin: "1234");
 
-        Assert.Throws<InvalidPhonePinException>(() => phone.ChangePin("no"));
-        Assert.True(phone.HasPin("1234"));
+        Assert.Throws<InvalidPhonePinException>(() => phone.ChangePin(OwnerOf(phone), "no"));
+        Assert.True(phone.Unlock(Stranger("1234")));
     }
 
     [Fact]
@@ -104,7 +172,56 @@ public class PhoneDeviceTests
         var phone = Phone();
         phone.Deactivate();
 
-        Assert.Throws<PhoneDeactivatedException>(() => phone.ChangePin("9876"));
+        Assert.Throws<PhoneDeactivatedException>(() => phone.ChangePin(OwnerOf(phone), "9876"));
+    }
+
+    [Fact]
+    public void RemovePin_ClearsItAndMarksThePhoneSetUp()
+    {
+        var phone = Phone(pin: "1234");
+
+        var removed = phone.RemovePin(OwnerOf(phone));
+
+        Assert.NotNull(removed);
+        Assert.False(phone.HasPin);
+        Assert.True(phone.SetupCompleted);
+        Assert.True(phone.Unlock(Stranger()));
+    }
+
+    [Fact]
+    public void RemovePin_OnAPhoneNeverSetUp_RecordsTheChoiceOfNoPin()
+    {
+        var phone = Phone(pin: string.Empty);
+
+        Assert.NotNull(phone.RemovePin(OwnerOf(phone)));
+        Assert.True(phone.SetupCompleted);
+    }
+
+    [Fact]
+    public void RemovePin_WhenAlreadyGoneAndSetUp_RecordsNothing()
+    {
+        var phone = Phone(pin: "1234");
+        phone.RemovePin(OwnerOf(phone));
+
+        Assert.Null(phone.RemovePin(OwnerOf(phone)));
+    }
+
+    [Fact]
+    public void RemovePin_ByAStrangerWithoutTheCurrentPin_ThrowsNotAuthorized()
+    {
+        var phone = Phone(pin: "1234");
+
+        Assert.Throws<PhoneNotAuthorizedException>(() => phone.RemovePin(Stranger("0000")));
+        Assert.True(phone.HasPin);
+    }
+
+    [Fact]
+    public void RemovePin_WhenDeactivated_ThrowsDeactivated()
+    {
+        var phone = Phone();
+        phone.Deactivate();
+
+        Assert.Throws<PhoneDeactivatedException>(() => phone.RemovePin(OwnerOf(phone)));
     }
 
     // --- Power -----------------------------------------------------------------------------
@@ -366,6 +483,7 @@ public class PhoneDeviceTests
 
         phone.Apply(new PhoneDeviceProvisioned(phoneId, Number, "1234", new CharacterId(Guid.NewGuid())));
         phone.Apply(new PhoneDevicePoweredOn(phoneId));
+        phone.Apply(new PhonePinRemoved(phoneId));
         phone.Apply(new PhonePinChanged(phoneId, "9876"));
         phone.Apply(new PhoneNumberBlocked(phoneId, Other));
         phone.Apply(new PhoneSuspended(phoneId, "Police order"));
@@ -375,7 +493,8 @@ public class PhoneDeviceTests
 
         Assert.Equal(PhoneStatus.Active, phone.Status);
         Assert.True(phone.IsPoweredOn);
-        Assert.True(phone.HasPin("9876"));
+        Assert.True(phone.Unlock(Stranger("9876")));
+        Assert.True(phone.SetupCompleted);
         Assert.True(phone.IsBlocked(Other));
         Assert.False(phone.HasApp(AppKey.Messages));
     }

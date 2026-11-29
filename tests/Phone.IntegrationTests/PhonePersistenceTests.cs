@@ -56,7 +56,8 @@ public sealed class PhonePersistenceTests : IAsyncLifetime
 
         // The PIN has to survive the round trip, or a reloaded phone would refuse the very holder it
         // was provisioned for.
-        Assert.True(reloaded.HasPin("4711"));
+        Assert.True(reloaded.Unlock(new PhoneActor(new CharacterId(Guid.NewGuid()), "4711")));
+        Assert.False(reloaded.SetupCompleted);
     }
 
     [Fact]
@@ -104,7 +105,7 @@ public sealed class PhonePersistenceTests : IAsyncLifetime
             var phone = await repository.FindByIdAsync(phoneId, CancellationToken.None);
             repository.Append(phoneId, phone!.Block(blocked));
             repository.Append(phoneId, phone.InstallApp(AppKey.Messages));
-            repository.Append(phoneId, phone.ChangePin("9876"));
+            repository.Append(phoneId, phone.ChangePin(new PhoneActor(phone.RegisteredTo), "9876"));
             repository.Append(phoneId, phone.Suspend("Police order"));
             await repository.SaveChangesAsync(CancellationToken.None);
         }
@@ -117,7 +118,8 @@ public sealed class PhonePersistenceTests : IAsyncLifetime
             Assert.Equal(PhoneStatus.Suspended, reloaded!.Status);
             Assert.True(reloaded.IsBlocked(blocked));
             Assert.True(reloaded.HasApp(AppKey.Messages));
-            Assert.True(reloaded.HasPin("9876"));
+            Assert.True(reloaded.Unlock(new PhoneActor(new CharacterId(Guid.NewGuid()), "9876")));
+            Assert.True(reloaded.SetupCompleted);
         }
     }
 

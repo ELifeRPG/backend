@@ -32,7 +32,7 @@ and Keycloak finished importing the realm — because `compose.yml` gives them h
 workspace a `condition: service_healthy` dependency. Costs ~20s on a cold open and saves you a
 confusing first test run against half-started infrastructure.
 
-Only the two services the app cannot run without start by default — `postgres` and `keycloak` — via
+Only the services the app cannot run without start by default — `postgres`, `keycloak` and `valkey` — via
 `runServices` in `devcontainer.json`. The whole observability chain is [opt-in](#observability); the
 API runs silently and correctly with no collector present. Closing the devcontainer stops everything
 (`shutdownAction: stopCompose`); the named volumes keep your data.
@@ -79,6 +79,7 @@ Host ports are intentionally **not** the defaults, since those are commonly alre
 |---|---|---|---|
 | Postgres | 5432 | **5433** | user `postgres`, password `supersecret` |
 | Keycloak | 8080 | **8180** | admin console login `admin` / `admin` |
+| Valkey | 6379 | **6380** | short-lived state, e.g. the phone's wrong-PIN counter |
 | Grafana | 3000 | 3000 | anonymous access enabled, Admin role, for local dev only |
 | Prometheus | 9090 | **9091** | |
 | Loki | 3100 | **3101** | |
@@ -87,7 +88,7 @@ Host ports are intentionally **not** the defaults, since those are commonly alre
 
 If you're running this on a machine with nothing else on those ports, feel free to adjust `compose.yml` back to the defaults — just keep it consistent for everyone working in the repo.
 
-These mappings are for tools running on your **host** machine — a browser, `psql`, `curl`. Inside the devcontainer you use the container ports instead: Postgres at `postgres:5432`, Keycloak at `keycloak:8080`, the collector at `otel-collector:4317`.
+These mappings are for tools running on your **host** machine — a browser, `psql`, `curl`. Inside the devcontainer you use the container ports instead: Postgres at `postgres:5432`, Keycloak at `keycloak:8080`, Valkey at `valkey:6379`, the collector at `otel-collector:4317`.
 
 ### Keycloak realm
 

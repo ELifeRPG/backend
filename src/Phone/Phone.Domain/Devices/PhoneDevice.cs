@@ -17,15 +17,16 @@ namespace ELifeRPG.Phone.Domain.Devices;
 ///
 /// <see cref="Pin"/> is what replaces the old biolock. The biolock made possession worthless: the
 /// backend answered only to the bound character, so a dropped handset was scrap. The PIN makes
-/// possession worth something instead — the owner's client supplies it implicitly, and anyone else
-/// who knows it can use the phone. Enforcing that is <c>PhoneAccessPolicy</c>'s job, not this
-/// aggregate's, for the same reason <c>BankAccount.Withdraw</c> takes an <c>isAuthorized</c> bool:
-/// deciding it needs state this aggregate may not load.
+/// possession worth something instead — the owner acts freely, and anyone else who knows it can use
+/// the phone. A phone with no PIN is open to whoever holds it. That rule is <see cref="Unlock"/>, and
+/// it lives here rather than in a policy beside the aggregate because it needs nothing but this
+/// aggregate's own state.
 ///
 /// The PIN is stored in the clear on purpose. It is a game prop, not a credential — the only caller
-/// is the Bridge holding a client-credentials token, so there is no untrusted party on the other end
-/// to brute-force it, and hashing four digits would not stop anyone who can already reach the
-/// endpoint. It must never be returned by a read DTO, moderation reads included.
+/// is the Bridge holding a client-credentials token, and hashing four digits would not stop anyone
+/// who can already reach the endpoint. Guessing it from the in-game lock screen is bounded by the
+/// unlock endpoint's attempt limiter, not by this aggregate. It must never be returned by a read
+/// DTO, moderation reads included.
 /// </summary>
 public class PhoneDevice
 {
@@ -44,7 +45,16 @@ public class PhoneDevice
     /// </summary>
     public string NumberValue { get; private set; } = string.Empty;
 
+    /// <summary>Empty when the phone has no PIN — provisioned without one, or removed since.</summary>
     public string Pin { get; private set; } = string.Empty;
+
+    public bool HasPin => Pin.Length > 0;
+
+    /// <summary>
+    /// False until the PIN is first changed or removed, so the mod can show its first-launch setup
+    /// screen to a phone nobody has set up yet and skip it for one whose owner chose no PIN.
+    /// </summary>
+    public bool SetupCompleted { get; private set; }
 
     public CharacterId RegisteredTo { get; private set; }
 
@@ -78,14 +88,44 @@ public class PhoneDevice
         return pin;
     }
 
-    /// <summary>Compared in full, never by prefix — the caller either knows it or does not.</summary>
-    public bool HasPin(string? candidate) => !string.IsNullOrEmpty(candidate) && candidate == Pin;
+    /// <summary>Provisioning may leave the PIN out; anything that is supplied obeys <see cref="EnsurePin"/>.</summary>
+    public static string NormalizeProvisionPin(string? pin) => string.IsNullOrEmpty(pin) ? string.Empty : EnsurePin(pin);
 
-    public PhonePinChanged ChangePin(string pin)
+    /// <summary>
+    /// The one access rule: the owner acts freely, a phone with no PIN is open to whoever holds it,
+    /// and anyone else needs the PIN — compared in full, never by prefix.
+    /// </summary>
+    public bool Unlock(PhoneActor actor) =>
+        actor.CharacterId == RegisteredTo || !HasPin || actor.Pin == Pin;
+
+    /// <summary>
+    /// The owner needs no PIN for this, which is what lets the mod's "Forgot PIN?" reset it.
+    /// </summary>
+    public PhonePinChanged ChangePin(PhoneActor actor, string pin)
     {
+        EnsureUnlockedBy(actor);
         EnsureNotDeactivated();
 
         var domainEvent = new PhonePinChanged(Id, EnsurePin(pin));
+        Apply(domainEvent);
+        return domainEvent;
+    }
+
+    /// <summary>
+    /// Returns null when there is nothing to record: no PIN, and already set up. A phone with no PIN
+    /// that was never set up still records the removal — that is its owner choosing no PIN.
+    /// </summary>
+    public PhonePinRemoved? RemovePin(PhoneActor actor)
+    {
+        EnsureUnlockedBy(actor);
+        EnsureNotDeactivated();
+
+        if (!HasPin && SetupCompleted)
+        {
+            return null;
+        }
+
+        var domainEvent = new PhonePinRemoved(Id);
         Apply(domainEvent);
         return domainEvent;
     }
@@ -245,7 +285,17 @@ public class PhoneDevice
         IsPoweredOn = false;
     }
 
-    public void Apply(PhonePinChanged domainEvent) => Pin = domainEvent.Pin;
+    public void Apply(PhonePinChanged domainEvent)
+    {
+        Pin = domainEvent.Pin;
+        SetupCompleted = true;
+    }
+
+    public void Apply(PhonePinRemoved domainEvent)
+    {
+        Pin = string.Empty;
+        SetupCompleted = true;
+    }
 
     public void Apply(PhoneDevicePoweredOn domainEvent) => IsPoweredOn = true;
 
@@ -264,6 +314,14 @@ public class PhoneDevice
     public void Apply(AppInstalled domainEvent) => InstalledApps.Add(new InstalledApp(domainEvent.Key));
 
     public void Apply(AppUninstalled domainEvent) => InstalledApps.RemoveAll(app => app.Key == domainEvent.Key);
+
+    private void EnsureUnlockedBy(PhoneActor actor)
+    {
+        if (!Unlock(actor))
+        {
+            throw new PhoneNotAuthorizedException($"Character {actor.CharacterId} may not act on phone {Id}.");
+        }
+    }
 
     private void EnsureNotDeactivated()
     {

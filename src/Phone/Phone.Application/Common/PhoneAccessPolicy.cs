@@ -3,22 +3,13 @@ using ELifeRPG.Phone.Domain.Devices;
 namespace ELifeRPG.Phone.Application.Common;
 
 /// <summary>
-/// Who is acting on a phone, and what they offered to prove they may.
-///
-/// <paramref name="Pin"/> is null for the ordinary case — the owner's own handset, where the mod
-/// fills the PIN in implicitly and the backend never needs to see it. It is supplied when someone
-/// else is holding the phone.
-/// </summary>
-public sealed record PhoneActor(CharacterId CharacterId, string? Pin = null);
-
-/// <summary>
 /// The one guard chain every app command runs before touching anything. Adding an app buys all of
 /// it for the cost of a single call — which is the whole point of separating the platform from the
 /// apps that sit on it.
 ///
 /// Deliberately actor-less. Possession is proven once, at power-on: SetPhonePowerCommand runs
-/// <see cref="PhoneAccessPolicy.IsAuthorized"/> (owner, or the PIN from anyone else holding the
-/// handset), and every app operation then requires IsPoweredOn below. Re-checking the actor here
+/// <c>PhoneDevice.Unlock</c> (owner, no PIN set, or the PIN from anyone else holding the handset),
+/// and every app operation then requires IsPoweredOn below. Re-checking the actor here
 /// would only re-prove what the power state already carries — and the acting character was never
 /// recorded on an app operation anyway: OutboundMessageRecorded carries a PhoneNumber, not a
 /// CharacterId, so it fed one boolean and was discarded.
@@ -58,13 +49,6 @@ public union PhoneAccessResult(
 
 internal static class PhoneAccessPolicy
 {
-    /// <summary>
-    /// The owner acts freely; anyone else needs the PIN. Shared with the platform commands (power,
-    /// apps, blocklist, PIN change), which want this check without the app and power steps.
-    /// </summary>
-    public static bool IsAuthorized(PhoneDevice phone, PhoneActor actor) =>
-        phone.RegisteredTo == actor.CharacterId || phone.HasPin(actor.Pin);
-
     /// <summary>
     /// The device half of the chain, for platform surfaces that belong to the handset rather than to
     /// anything installed on it — the notification queue is the first. It never returns

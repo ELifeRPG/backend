@@ -151,6 +151,22 @@ public interface IPhoneSendWindowRepository
 }
 
 /// <summary>
+/// Backed by the distributed cache, not Marten. The read-then-write is not atomic, so concurrent
+/// wrong guesses can each be counted from the same starting point and get a few extra tries in.
+/// That is acceptable for a game prop's lock screen; closing it would mean an atomic increment on
+/// the cache server itself.
+/// </summary>
+public interface IPhoneUnlockAttemptsRepository
+{
+    ValueTask<PhoneUnlockAttempts?> FindAsync(PhoneDeviceId phoneId, CancellationToken cancellationToken);
+
+    /// <summary>Kept for <see cref="PhoneUnlockAttempts.Cooldown"/> after this write, then forgotten.</summary>
+    ValueTask StoreAsync(PhoneDeviceId phoneId, PhoneUnlockAttempts attempts, CancellationToken cancellationToken);
+
+    ValueTask ClearAsync(PhoneDeviceId phoneId, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Read-only sweeps for the staff moderation surface. Separate from the player-facing repositories
 /// because these deliberately ignore ownership and the guard chain — that is the point of a
 /// moderation view — and nothing in the app paths should be able to reach them by accident.

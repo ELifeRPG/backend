@@ -1,3 +1,4 @@
+using System.Globalization;
 using ELifeRPG.Phone.Api.Common;
 using ELifeRPG.Phone.Api.Devices;
 using ELifeRPG.Phone.Application.Devices;
@@ -36,7 +37,7 @@ public static partial class PhoneModule
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithName("ProvisionPhone")
-            .WithDescription("Provisions a phone with a fresh number and a PIN, registered to a character. Ships powered off, with its system apps installed.");
+            .WithDescription("Provisions a phone with a fresh number, registered to a character. The PIN is optional: without one the phone starts with no PIN (hasPin false), and every new phone starts with setupCompleted false. Ships powered off, with its system apps installed.");
 
         group.MapGet("characters/{characterId:guid}/phones", async (
                 Guid characterId, IMediator mediator, CancellationToken cancellationToken) =>
@@ -65,7 +66,7 @@ public static partial class PhoneModule
             .Produces<PhoneDto>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetPhone")
-            .WithDescription("Gets a phone, including its number, status, blocklist and preferences. Never its PIN.");
+            .WithDescription("Gets a phone, including its number, status, blocklist and preferences, whether it has a PIN, and whether it has been set up. Never the PIN itself.");
 
         group.MapGet("phones/{phoneId:guid}/preferences", async (
                 Guid phoneId, IMediator mediator, CancellationToken cancellationToken) =>
@@ -169,7 +170,66 @@ public static partial class PhoneModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status410Gone)
             .WithName("ChangePhonePin")
-            .WithDescription("Sets a new PIN. Takes the owner, or the current PIN from whoever else is holding the phone.");
+            .WithDescription("Sets a new PIN and marks the phone as set up. Takes the owner (no current PIN needed), or the current PIN from whoever else is holding the phone; anyone may set one on a phone with no PIN.");
+
+        group.MapDelete("phones/{phoneId:guid}/pin", async (
+                Guid phoneId,
+                [FromQuery] Guid characterId,
+                [FromQuery] string? pin,
+                IMediator mediator,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await mediator.Send(
+                    new RemovePinCommand(new PhoneDeviceId(phoneId), new PhoneActor(new CharacterId(characterId), pin)),
+                    cancellationToken);
+
+                return result switch
+                {
+                    RemovePinResult.Removed => Results.NoContent(),
+                    RemovePinResult.PhoneNotFound => Results.Problem(
+                        title: "Phone not found", statusCode: StatusCodes.Status404NotFound),
+                    RemovePinResult.NotAuthorized => NotAuthorized(),
+                    RemovePinResult.PhoneDeactivated => Results.Problem(
+                        title: "Phone has been deactivated", statusCode: StatusCodes.Status410Gone),
+                };
+            })
+            .RequireAuthorization(WritePolicy)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithName("RemovePhonePin")
+            .WithDescription("Removes the PIN, leaving the phone open to whoever holds it, and marks it as set up. Same gate as changing the PIN. Idempotent.");
+
+        group.MapPost("phones/{phoneId:guid}/unlock", async (
+                Guid phoneId,
+                [FromBody] UnlockPhoneRequestDto request,
+                IMediator mediator,
+                HttpResponse response,
+                CancellationToken cancellationToken) =>
+            {
+                var result = await mediator.Send(
+                    new UnlockPhoneCommand(new PhoneDeviceId(phoneId), request.ToActor()),
+                    cancellationToken);
+
+                return result switch
+                {
+                    UnlockPhoneResult.Unlocked => Results.NoContent(),
+                    UnlockPhoneResult.WrongPin => Results.Problem(
+                        title: "Wrong PIN", statusCode: StatusCodes.Status403Forbidden),
+                    UnlockPhoneResult.TooManyAttempts tooMany => TooManyUnlockAttempts(response, tooMany.RetryAfter),
+                    UnlockPhoneResult.PhoneNotFound => Results.Problem(
+                        title: "Phone not found", statusCode: StatusCodes.Status404NotFound),
+                    UnlockPhoneResult.PhoneDeactivated => Results.Problem(
+                        title: "Phone has been deactivated", statusCode: StatusCodes.Status410Gone),
+                };
+            })
+            .RequireAuthorization(WritePolicy)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .WithName("UnlockPhone")
+            .WithDescription($"Checks a PIN typed on the lock screen. 204 if the phone opens: always for its owner, always when it has no PIN, otherwise only with the right PIN (403). After {PhoneUnlockAttempts.MaxFailures} wrong PINs the phone refuses every non-owner attempt for {PhoneUnlockAttempts.Cooldown.TotalSeconds:0} seconds with a 429 and Retry-After; the owner is never counted or refused.");
 
         group.MapGet("phones/{phoneId:guid}/apps", async (
                 Guid phoneId, IMediator mediator, CancellationToken cancellationToken) =>
@@ -318,6 +378,13 @@ public static partial class PhoneModule
     /// counterpart to PhoneAccessProblem's NotAuthorized case, and deliberately the same text, so
     /// neither surface can be used to work out whose phone this is.
     /// </summary>
+    private static IResult TooManyUnlockAttempts(HttpResponse response, TimeSpan retryAfter)
+    {
+        response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        return Results.Problem(
+            title: "Too many wrong PINs; try again later", statusCode: StatusCodes.Status429TooManyRequests);
+    }
+
     private static IResult NotAuthorized() => Results.Problem(
         title: "Not the phone's owner, and no matching PIN was supplied",
         statusCode: StatusCodes.Status403Forbidden);
