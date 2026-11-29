@@ -752,7 +752,7 @@
         "tags": [
           "Characters"
         ],
-        "description": "Creates a new character for an account.",
+        "description": "Creates a new character for an account. Name and appearance are set here and are immutable afterwards; an invalid name or appearance is a 400 problem document.",
         "operationId": "CreateCharacter",
         "requestBody": {
           "content": {
@@ -771,6 +771,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CharacterDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -6563,10 +6573,26 @@
           }
         }
       },
+      "CharacterAppearanceDto": {
+        "required": [
+          "skinTone",
+          "head"
+        ],
+        "type": "object",
+        "properties": {
+          "skinTone": {
+            "type": "string"
+          },
+          "head": {
+            "type": "string"
+          }
+        }
+      },
       "CharacterDto": {
         "required": [
           "characterId",
           "name",
+          "appearance",
           "currentServerId",
           "sessionActive"
         ],
@@ -6577,7 +6603,10 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "$ref": "#/components/schemas/CharacterNameDto"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/CharacterAppearanceDto"
           },
           "currentServerId": {
             "type": "string",
@@ -6599,6 +6628,21 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "CharacterNameDto": {
+        "required": [
+          "first",
+          "last"
+        ],
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "string"
+          },
+          "last": {
+            "type": "string"
           }
         }
       },
@@ -6756,7 +6800,8 @@
       "CreateCharacterRequestDto": {
         "required": [
           "accountId",
-          "name"
+          "name",
+          "appearance"
         ],
         "type": "object",
         "properties": {
@@ -6765,7 +6810,10 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "$ref": "#/components/schemas/CharacterNameDto"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/CharacterAppearanceDto"
           }
         }
       },

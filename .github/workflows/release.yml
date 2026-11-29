@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          for pair in api:src/Api/Api.csproj; do
+          for pair in api:src/Api/Api.csproj upgrader:src/Upgrader/Upgrader.csproj; do
             name="${pair%%:*}"
             project="${pair#*:}"
             dotnet publish "$project" --configuration Release --output "out/$name" \

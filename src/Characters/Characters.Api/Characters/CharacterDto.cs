@@ -4,7 +4,9 @@ public sealed record CharacterDto
 {
     public required Guid CharacterId { get; init; }
 
-    public required string Name { get; init; }
+    public required CharacterNameDto Name { get; init; }
+
+    public required CharacterAppearanceDto Appearance { get; init; }
 
     public required Guid CurrentServerId { get; init; }
 
@@ -17,17 +19,19 @@ public sealed record CharacterDto
     public static CharacterDto Create(Character source) => new()
     {
         CharacterId = source.Id.Value,
-        Name = source.Name,
+        Name = CharacterNameDto.Create(source.Name),
+        Appearance = CharacterAppearanceDto.Create(source.Appearance),
         CurrentServerId = source.CurrentServerId.Value,
         SessionActive = source.SessionActive,
         SessionStartedAt = source.SessionStartedAt,
         SessionEndedAt = source.SessionEndedAt,
     };
 
-    public static CharacterDto Create(CreateCharacterResult.Created source, string name, GameServerId currentServerId) => new()
+    public static CharacterDto Create(CreateCharacterResult.Created source, GameServerId currentServerId) => new()
     {
         CharacterId = source.CharacterId.Value,
-        Name = name,
+        Name = CharacterNameDto.Create(source.Name),
+        Appearance = CharacterAppearanceDto.Create(source.Appearance),
         CurrentServerId = currentServerId.Value,
         SessionActive = false,
     };

@@ -96,7 +96,7 @@ public sealed class GrantSkillXpCommandTests : IAsyncLifetime
     private async Task<CharacterId> CreateCharacterAsync(IMediator mediator)
     {
         var accountId = await CreateActiveAccountAsync();
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Skills Test Character"));
+        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Test", "Character", "white", "white_01"));
 
         Assert.True(result is CreateCharacterResult.Created, $"Expected Created, got {result}");
         if (result is not CreateCharacterResult.Created created)

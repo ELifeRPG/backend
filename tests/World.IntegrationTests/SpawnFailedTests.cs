@@ -37,13 +37,13 @@ public sealed class SpawnFailedTests : IAsyncLifetime
 
     public async Task DisposeAsync() => await _provider.DisposeAsync();
 
-    private static async Task<CharacterId> CreateCharacterAsync(ServiceProvider provider, string name)
+    private static async Task<CharacterId> CreateCharacterAsync(ServiceProvider provider)
     {
         await using var scope = provider.CreateAsyncScope();
         var accountId = (await TestAccounts.CreateAsync(scope.ServiceProvider)).Id;
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, name));
+        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Test", "Character", "white", "white_01"));
         if (result is not CreateCharacterResult.Created created)
         {
             throw new InvalidOperationException($"Expected Created, got {result}");
@@ -76,7 +76,7 @@ public sealed class SpawnFailedTests : IAsyncLifetime
     [Fact]
     public async Task SpawnFailed_WithInventoryFull_LeavesTheInstancePendingForRetry()
     {
-        var owner = await CreateCharacterAsync(_provider, "Spawn Failed Character");
+        var owner = await CreateCharacterAsync(_provider);
         var instanceId = await GrantOneAsync(_provider, owner);
 
         await using var scope = _provider.CreateAsyncScope();
@@ -110,7 +110,7 @@ public sealed class SpawnFailedTests : IAsyncLifetime
     [Fact]
     public async Task PendingInstance_ServedBeyondTheDeliveryCap_StopsBeingOfferedAndIsListedUndeliverable()
     {
-        var owner = await CreateCharacterAsync(_provider, "Delivery Cap Character");
+        var owner = await CreateCharacterAsync(_provider);
         var instanceId = await GrantOneAsync(_provider, owner);
 
         int maxDeliveryAttempts;
@@ -155,7 +155,7 @@ public sealed class SpawnFailedTests : IAsyncLifetime
         await using var _1 = homeServerProvider;
         await using var _2 = awayServerProvider;
 
-        var owner = await CreateCharacterAsync(homeServerProvider, "Home Character");
+        var owner = await CreateCharacterAsync(homeServerProvider);
         var instanceId = await GrantOneAsync(homeServerProvider, owner);
 
         await using var awayScope = awayServerProvider.CreateAsyncScope();
@@ -181,7 +181,7 @@ public sealed class SpawnFailedTests : IAsyncLifetime
     [Fact]
     public async Task SpawnFailed_PersistsTheLastFailureReasonItsTimestampAndACount()
     {
-        var owner = await CreateCharacterAsync(_provider, "Failure Reason Character");
+        var owner = await CreateCharacterAsync(_provider);
         var instanceId = await GrantOneAsync(_provider, owner);
 
         await using (var scope1 = _provider.CreateAsyncScope())
@@ -228,7 +228,7 @@ public sealed class SpawnFailedTests : IAsyncLifetime
     [Fact]
     public async Task SpawnFailed_ForAnAlreadyAckedInstance_ReturnsNotPendingAndRecordsNothing()
     {
-        var owner = await CreateCharacterAsync(_provider, "Already Acked Character");
+        var owner = await CreateCharacterAsync(_provider);
         var instanceId = await GrantOneAsync(_provider, owner);
 
         DateTimeOffset updatedAtAfterAck;

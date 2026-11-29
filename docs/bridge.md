@@ -790,7 +790,7 @@ curl -s -X POST $API/api/game-servers \
 ACCOUNT_ID=$(curl -s -X POST $API/api/accounts/me -H "Authorization: Bearer $SELF_TOKEN" | jq "d['accountId']")
 CHARACTER_ID=$(curl -s -X POST $API/api/characters \
   -H "Authorization: Bearer $BRIDGE_TOKEN" -H "Content-Type: application/json" \
-  -d "{\"accountId\":\"$ACCOUNT_ID\",\"name\":\"Alice\"}" | jq "d['characterId']")
+  -d "{\"accountId\":\"$ACCOUNT_ID\",\"name\":{\"first\":\"Max\",\"last\":\"Mustermann\"},\"appearance\":{\"skinTone\":\"white\",\"head\":\"white_02\"}}" | jq "d['characterId']")
 
 # Two catalog entries. POST is 409 if the prefabClassName already exists, so create-then-look-up
 # keeps this re-runnable.

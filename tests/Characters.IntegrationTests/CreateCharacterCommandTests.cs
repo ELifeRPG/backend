@@ -3,6 +3,7 @@ using ELifeRPG.Accounts.Domain;
 using ELifeRPG.Accounts.Domain.Events;
 using ELifeRPG.Characters.Application.Characters;
 using ELifeRPG.Characters.Application.Common;
+using ELifeRPG.Characters.Domain;
 using ELifeRPG.Shared.Kernel;
 using Marten;
 using Mediator;
@@ -40,7 +41,7 @@ public sealed class CreateCharacterCommandTests : IAsyncLifetime
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
         var accountId = await CreateActiveAccountAsync();
 
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Alice"));
+        var result = await mediator.Send(ValidCommand(accountId));
 
         Assert.True(result is CreateCharacterResult.Created, $"Expected Created, got {result}");
     }
@@ -54,7 +55,7 @@ public sealed class CreateCharacterCommandTests : IAsyncLifetime
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
         var unknownAccountId = new AccountId(Guid.NewGuid());
 
-        var result = await mediator.Send(new CreateCharacterCommand(unknownAccountId, "Ghost"));
+        var result = await mediator.Send(ValidCommand(unknownAccountId));
 
         Assert.True(result is CreateCharacterResult.AccountNotFound, $"Expected AccountNotFound, got {result}");
     }
@@ -72,7 +73,7 @@ public sealed class CreateCharacterCommandTests : IAsyncLifetime
         accountSession.Events.Append(accountId.Value, new AccountLocked(accountId));
         await accountSession.SaveChangesAsync();
 
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Locked Out"));
+        var result = await mediator.Send(ValidCommand(accountId));
 
         Assert.True(result is CreateCharacterResult.AccountLocked, $"Expected AccountLocked, got {result}");
     }
@@ -86,12 +87,12 @@ public sealed class CreateCharacterCommandTests : IAsyncLifetime
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
         var accountId = await CreateActiveAccountAsync();
 
-        var created = await mediator.Send(new CreateCharacterCommand(accountId, "Queryable"));
+        var created = await mediator.Send(ValidCommand(accountId));
         Assert.True(created is CreateCharacterResult.Created, $"Expected Created, got {created}");
 
         var characters = await mediator.Send(new CharactersQuery(accountId));
 
-        Assert.Contains(characters, character => character.Name == "Queryable" && character.AccountId == accountId);
+        Assert.Contains(characters, character => character.AccountId == accountId);
     }
 
     [Fact]
@@ -106,7 +107,7 @@ public sealed class CreateCharacterCommandTests : IAsyncLifetime
         await using (var scope = _provider.CreateAsyncScope())
         {
             var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-            var result = await mediator.Send(new CreateCharacterCommand(accountId, "Traveller"), CancellationToken.None);
+            var result = await mediator.Send(ValidCommand(accountId), CancellationToken.None);
             Assert.True(result is CreateCharacterResult.Created, $"Expected Created, got {result}");
             if (result is not CreateCharacterResult.Created createdCharacter)
             {
@@ -138,7 +139,7 @@ public sealed class CreateCharacterCommandTests : IAsyncLifetime
         var currentServer = scope.ServiceProvider.GetRequiredService<ICurrentGameServer>();
         var expectedServerId = await currentServer.GetIdAsync(CancellationToken.None);
 
-        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Stamped"), CancellationToken.None);
+        var result = await mediator.Send(ValidCommand(accountId), CancellationToken.None);
         Assert.True(result is CreateCharacterResult.Created, $"Expected Created, got {result}");
         if (result is not CreateCharacterResult.Created created)
         {
@@ -164,6 +165,107 @@ public sealed class CreateCharacterCommandTests : IAsyncLifetime
 
         Assert.True(lookup is CharacterLookupResult.NotFound, $"Expected NotFound, got {lookup}");
     }
+
+    [Fact]
+    public async Task Handle_StoresNameAndAppearanceExactlyAsSent()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var accountId = await CreateActiveAccountAsync();
+
+        var result = await mediator.Send(new CreateCharacterCommand(accountId, "jürgen", "Müller-Lüdenscheidt", "White", "white_02"));
+        if (result is not CreateCharacterResult.Created created)
+        {
+            throw new Xunit.Sdk.XunitException($"Expected Created, got {result}");
+        }
+
+        var stored = (await mediator.Send(new CharactersQuery(accountId))).Single(x => x.Id == created.CharacterId);
+
+        Assert.Equal("jürgen", stored.Name.First);
+        Assert.Equal("Müller-Lüdenscheidt", stored.Name.Last);
+        Assert.Equal("White", stored.Appearance.SkinTone);
+        Assert.Equal("white_02", stored.Appearance.Head);
+        Assert.Equal(stored.Name, created.Name);
+        Assert.Equal(stored.Appearance, created.Appearance);
+    }
+
+    [Theory]
+    [InlineData(CharacterName.FirstMinLength, CharacterName.LastMinLength, 1)]
+    [InlineData(CharacterName.FirstMaxLength, CharacterName.LastMaxLength, CharacterAppearance.MaxLength)]
+    public async Task Handle_AtLengthBoundaries_CreatesCharacter(int firstLength, int lastLength, int idLength)
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var accountId = await CreateActiveAccountAsync();
+        var id = new string('a', idLength);
+
+        var result = await mediator.Send(new CreateCharacterCommand(
+            accountId, new string('a', firstLength), new string('a', lastLength), id, id));
+
+        Assert.True(result is CreateCharacterResult.Created, $"Expected Created, got {result}");
+    }
+
+    [Theory]
+    [InlineData(CharacterName.FirstMinLength - 1, CharacterName.LastMinLength)]
+    [InlineData(CharacterName.FirstMaxLength + 1, CharacterName.LastMinLength)]
+    [InlineData(CharacterName.FirstMinLength, CharacterName.LastMinLength - 1)]
+    [InlineData(CharacterName.FirstMinLength, CharacterName.LastMaxLength + 1)]
+    public async Task Handle_WithNameOutOfRange_ReturnsInvalidNameAndStoresNothing(int firstLength, int lastLength)
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var accountId = await CreateActiveAccountAsync();
+
+        var result = await mediator.Send(new CreateCharacterCommand(
+            accountId, new string('a', firstLength), new string('a', lastLength), "white", "white_02"));
+
+        Assert.True(result is CreateCharacterResult.InvalidName, $"Expected InvalidName, got {result}");
+        Assert.Empty(await mediator.Send(new CharactersQuery(accountId)));
+    }
+
+    [Theory]
+    [InlineData("", "white_02")]
+    [InlineData("white", " ")]
+    [InlineData("white", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    public async Task Handle_WithInvalidAppearance_ReturnsInvalidAppearanceAndStoresNothing(string skinTone, string head)
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var accountId = await CreateActiveAccountAsync();
+
+        var result = await mediator.Send(new CreateCharacterCommand(accountId, "Max", "Mustermann", skinTone, head));
+
+        Assert.True(result is CreateCharacterResult.InvalidAppearance, $"Expected InvalidAppearance, got {result}");
+        Assert.Empty(await mediator.Send(new CharactersQuery(accountId)));
+    }
+
+    [Fact]
+    public async Task Handle_WithInvalidName_IsRejectedBeforeTheAccountLookup()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
+        var result = await mediator.Send(new CreateCharacterCommand(new AccountId(Guid.NewGuid()), " Max", "Mustermann", "white", "white_02"));
+
+        Assert.True(result is CreateCharacterResult.InvalidName, $"Expected InvalidName, got {result}");
+    }
+
+    [Fact]
+    public async Task Handle_TwoCharactersWithTheSameName_BothSucceed()
+    {
+        await using var scope = _provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var accountId = await CreateActiveAccountAsync();
+
+        var first = await mediator.Send(ValidCommand(accountId));
+        var second = await mediator.Send(ValidCommand(accountId));
+
+        Assert.True(first is CreateCharacterResult.Created, $"Expected Created, got {first}");
+        Assert.True(second is CreateCharacterResult.Created, $"Expected Created, got {second}");
+    }
+
+    private static CreateCharacterCommand ValidCommand(AccountId accountId)
+        => new(accountId, "Max", "Mustermann", "white", "white_02");
 
     private async Task<AccountId> CreateAccountAsync()
     {
