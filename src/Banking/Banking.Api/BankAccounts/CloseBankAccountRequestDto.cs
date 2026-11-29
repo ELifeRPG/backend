@@ -5,6 +5,7 @@ public sealed record CloseBankAccountRequestDto
     public required Guid CharacterId { get; init; }
 
     /// <summary>Where the balance goes: <c>Transfer</c> to targetBankAccountId, or <c>Cash</c> of at most maxPayout.</summary>
+    [WireEnum(typeof(ClosingPayout))]
     public required string Payout { get; init; }
 
     /// <summary>For a transfer: a different, open account, at this bank or any other.</summary>

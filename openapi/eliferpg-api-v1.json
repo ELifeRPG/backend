@@ -6629,7 +6629,8 @@
               "Deposited",
               "Withdrawn",
               "TransferredOut",
-              "TransferredIn"
+              "TransferredIn",
+              "Closed"
             ],
             "type": "string"
           },
@@ -7006,6 +7007,10 @@
             "format": "uuid"
           },
           "payout": {
+            "enum": [
+              "Transfer",
+              "Cash"
+            ],
             "type": "string"
           },
           "targetBankAccountId": {
