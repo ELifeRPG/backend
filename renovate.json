@@ -24,6 +24,20 @@
         "major"
       ],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Npgsql majors follow Marten, which pins its Npgsql major through Weasel.Postgresql. Approve one on the Dependency Dashboard together with the Marten major that supports it.",
+      "matchDatasources": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "Npgsql",
+        "Npgsql.**"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
     }
   ]
 }
