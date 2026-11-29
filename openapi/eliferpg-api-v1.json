@@ -9577,37 +9577,37 @@
       "name": "Accounts"
     },
     {
-      "name": "Whitelist"
-    },
-    {
-      "name": "GameServers"
-    },
-    {
-      "name": "Hive"
+      "name": "Banking"
     },
     {
       "name": "Characters"
     },
     {
-      "name": "Banking"
-    },
-    {
       "name": "Companies"
     },
     {
-      "name": "Items"
+      "name": "GameServers"
     },
     {
-      "name": "Shops"
+      "name": "Gathering"
     },
     {
-      "name": "Phone"
+      "name": "Hive"
     },
     {
       "name": "Inventory"
     },
     {
-      "name": "Gathering"
+      "name": "Items"
+    },
+    {
+      "name": "Phone"
+    },
+    {
+      "name": "Shops"
+    },
+    {
+      "name": "Whitelist"
     }
   ]
 }
