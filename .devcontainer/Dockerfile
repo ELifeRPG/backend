@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/dotnet:2.3.5-11.0@sha256:375b52bd26d117597baff3d65def1e03d05b9725a22215d132bb92d44d2639be
+FROM mcr.microsoft.com/devcontainers/dotnet:3.0.1-11.0@sha256:e1ad6d87ed91afc347d9efd214531268f0f83bace13a9309ccdf162dd2876bf5
 
 # The Kiota CLI (dotnet tool, used to generate API clients from OpenAPI specs) ships targeting
 # .NET 10, not the .NET 11 SDK/runtime this repo is pinned to in global.json, and tools do not roll forward across majors.
