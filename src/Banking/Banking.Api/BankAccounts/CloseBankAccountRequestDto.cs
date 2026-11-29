@@ -4,7 +4,7 @@ public sealed record CloseBankAccountRequestDto
 {
     public required Guid CharacterId { get; init; }
 
-    /// <summary>Where the balance goes: <c>transfer</c> to targetBankAccountId, or <c>cash</c> of at most maxPayout.</summary>
+    /// <summary>Where the balance goes: <c>Transfer</c> to targetBankAccountId, or <c>Cash</c> of at most maxPayout.</summary>
     public required string Payout { get; init; }
 
     /// <summary>For a transfer: a different, open account, at this bank or any other.</summary>
@@ -20,12 +20,7 @@ public sealed record CloseBankAccountRequestDto
     public CloseBankAccountCommand ToCommand(Guid bankAccountId, string idempotencyKey) => new(
         new BankAccountId(bankAccountId),
         new CharacterId(CharacterId),
-        Payout switch
-        {
-            "transfer" => ClosingPayout.Transfer,
-            "cash" => ClosingPayout.Cash,
-            _ => default,
-        },
+        WireEnum.TryParse<ClosingPayout>(Payout, out var payout) ? payout : default,
         TargetBankAccountId is { } target ? new BankAccountId(target) : null,
         MaxPayout,
         Source,

@@ -116,13 +116,13 @@ bookings, and takes an optional `source`.
 curl -X PUT http://localhost:5100/api/bank-accounts/$BANK_ACCOUNT_ID/close \
   -H "Authorization: Bearer $BRIDGE_TOKEN" -H "Content-Type: application/json" \
   -H "Idempotency-Key: clerk-3-1730995200-7" \
-  -d '{"characterId":"<characterId>","payout":"transfer","targetBankAccountId":"<target id>"}'
+  -d '{"characterId":"<characterId>","payout":"Transfer","targetBankAccountId":"<target id>"}'
 
 # Pay it out as cash, at most maxPayout
 curl -X PUT http://localhost:5100/api/bank-accounts/$BANK_ACCOUNT_ID/close \
   -H "Authorization: Bearer $BRIDGE_TOKEN" -H "Content-Type: application/json" \
   -H "Idempotency-Key: clerk-3-1730995200-8" \
-  -d '{"characterId":"<characterId>","payout":"cash","maxPayout":100000}'
+  -d '{"characterId":"<characterId>","payout":"Cash","maxPayout":100000}'
 ```
 
 The response is the usual booking result: `amount` is the payout, `fee` the fee, `newBalance` is `0`.
@@ -139,7 +139,7 @@ below the base fee pays out `0` and the fee takes the rest. A zero balance close
 
 | Status | `code` | When |
 |---|---|---|
-| `400` | | `payout` isn't `transfer` or `cash`; a transfer without `targetBankAccountId` or with `maxPayout`; cash without `maxPayout`, with a negative one or with a fraction of a cent, or with a target; the target is the account itself |
+| `400` | | `payout` isn't `Transfer` or `Cash`; a transfer without `targetBankAccountId` or with `maxPayout`; cash without `maxPayout`, with a negative one or with a fraction of a cent, or with a target; the target is the account itself |
 | `403` | | Not the owner, or a Corporate account |
 | `404` | | The account or the target doesn't exist |
 | `409` | `account_closed` | The account or the target is already closed |

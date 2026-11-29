@@ -208,7 +208,7 @@ public sealed class CloseBankAccountHandler(
             case ClosingPayout.Transfer or ClosingPayout.Cash:
                 return null;
             default:
-                return new CloseBankAccountResult.InvalidPayout("payout must be transfer or cash");
+                return new CloseBankAccountResult.InvalidPayout(WireEnum.MustBeOneOf<ClosingPayout>("payout"));
         }
     }
 

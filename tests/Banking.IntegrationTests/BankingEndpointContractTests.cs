@@ -1,3 +1,5 @@
+using ELifeRPG.Banking.Api.BankAccounts;
+using ELifeRPG.Banking.Application.BankAccounts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -76,5 +78,17 @@ public sealed class BankingEndpointContractTests
         Assert.Equal(StatusCodes.Status409Conflict, problem.Status);
         Assert.Equal(code, problem.Extensions["code"]);
         Assert.Equal(false, problem.Extensions["retryable"]);
+    }
+
+    [Theory]
+    [InlineData("Cash", ClosingPayout.Cash)]
+    [InlineData("transfer", ClosingPayout.Transfer)]
+    [InlineData("1", default(ClosingPayout))]
+    [InlineData("wire", default(ClosingPayout))]
+    public void ClosePayout_ParsesMemberNamesInAnyCase_NeverOrdinals(string payout, ClosingPayout expected)
+    {
+        var request = new CloseBankAccountRequestDto { CharacterId = Guid.NewGuid(), Payout = payout };
+
+        Assert.Equal(expected, request.ToCommand(Guid.NewGuid(), "key").Payout);
     }
 }

@@ -414,7 +414,7 @@ public static class BankingModule
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithName("CloseBankAccount")
-            .WithDescription("Closes a personal bank account and, in the same booking, pays out its balance minus the fee: by transfer to targetBankAccountId (payout \"transfer\") or as whole tolars of cash up to maxPayout (payout \"cash\"). amount is the payout; the account ends at a zero balance and refuses every later booking.");
+            .WithDescription("Closes a personal bank account and, in the same booking, pays out its balance minus the fee: by transfer to targetBankAccountId (payout \"Transfer\") or as whole tolars of cash up to maxPayout (payout \"Cash\"). amount is the payout; the account ends at a zero balance and refuses every later booking.");
 
         group.MapPut("bank-accounts/{bankAccountId:guid}/purchase-company-shares", async (
                 Guid bankAccountId,
