@@ -1,9 +1,9 @@
-FROM mcr.microsoft.com/dotnet/sdk:11.0.100-preview.6@sha256:21583a8eeae95b29bb323948e984f387d7d990919a87a1a88e360295166ffcaa AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100@sha256:2794448a07118a6eaf00f29ab5d2bf44928517ce5ff86505a63a69230374f599 AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish src/Api/Api.csproj -c Release -o /app -p:OpenApiGenerateDocumentsOnBuild=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-preview.6@sha256:80b7acce1eee1faeec905a084fedfa7d99a3b2dbd5d09a2c51f15a55022e9772
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.0@sha256:ca396ece3f2a2e62c7a03f1d7d710b8bc7e8c9dea5597d091178d9f5bfca13f0
 WORKDIR /app
 COPY --from=build /app .
 USER $APP_UID
