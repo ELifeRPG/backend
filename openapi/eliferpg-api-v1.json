@@ -5997,6 +5997,10 @@
             ]
           },
           "status": {
+            "enum": [
+              "Active",
+              "Locked"
+            ],
             "type": "string"
           }
         }
@@ -6277,6 +6281,10 @@
             "format": "int64"
           },
           "mode": {
+            "enum": [
+              "Partial",
+              "Full"
+            ],
             "type": "string"
           },
           "upserts": {
@@ -6394,6 +6402,10 @@
             "format": "uuid"
           },
           "type": {
+            "enum": [
+              "Personal",
+              "Corporate"
+            ],
             "type": "string"
           },
           "characterId": {
@@ -6466,6 +6478,10 @@
             "type": "string"
           },
           "type": {
+            "enum": [
+              "Personal",
+              "Corporate"
+            ],
             "type": "string"
           }
         }
@@ -6494,6 +6510,12 @@
             "format": "date-time"
           },
           "kind": {
+            "enum": [
+              "Deposited",
+              "Withdrawn",
+              "TransferredOut",
+              "TransferredIn"
+            ],
             "type": "string"
           },
           "amount": {
@@ -6609,6 +6631,10 @@
             ]
           },
           "persistence": {
+            "enum": [
+              "Despawns",
+              "Persistent"
+            ],
             "type": [
               "null",
               "string"
@@ -6804,9 +6830,27 @@
         "type": "object",
         "properties": {
           "skill": {
+            "enum": [
+              "Mining",
+              "Woodcutting",
+              "Fishing",
+              "Farming",
+              "Scavenging",
+              "Blacksmithing",
+              "Carpentry",
+              "Cooking",
+              "Tailoring",
+              "Engineering"
+            ],
             "type": "string"
           },
           "category": {
+            "enum": [
+              "Gathering",
+              "Crafting",
+              "TradeLabor",
+              "Combat"
+            ],
             "type": "string"
           },
           "totalXp": {
@@ -6856,6 +6900,12 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "Pending",
+              "InProgress",
+              "Accepted",
+              "Denied"
+            ],
             "type": "string"
           }
         }
@@ -6994,6 +7044,10 @@
             "type": "string"
           },
           "persistence": {
+            "enum": [
+              "Despawns",
+              "Persistent"
+            ],
             "type": [
               "null",
               "string"
@@ -7183,6 +7237,18 @@
         "type": "object",
         "properties": {
           "skill": {
+            "enum": [
+              "Mining",
+              "Woodcutting",
+              "Fishing",
+              "Farming",
+              "Scavenging",
+              "Blacksmithing",
+              "Carpentry",
+              "Cooking",
+              "Tailoring",
+              "Engineering"
+            ],
             "type": "string"
           },
           "amount": {
@@ -7377,6 +7443,10 @@
             "type": "string"
           },
           "persistence": {
+            "enum": [
+              "Despawns",
+              "Persistent"
+            ],
             "type": "string"
           }
         }
@@ -7447,6 +7517,14 @@
             }
           },
           "origin": {
+            "enum": [
+              "ShopPurchase",
+              "Gathered",
+              "AdminGrant",
+              "Provisioned",
+              "Snapshot",
+              "EngineSpawnedChild"
+            ],
             "type": "string"
           },
           "originRefModule": {
@@ -7473,6 +7551,12 @@
             "format": "int32"
           },
           "lastSpawnFailureReason": {
+            "enum": [
+              "InventoryFull",
+              "PrefabMissing",
+              "ContainerMissing",
+              "AdoptionUnsupported"
+            ],
             "type": [
               "null",
               "string"
@@ -7510,6 +7594,11 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "Character",
+              "Container",
+              "World"
+            ],
             "type": "string"
           },
           "characterId": {
@@ -7766,6 +7855,10 @@
         "type": "object",
         "properties": {
           "ownerType": {
+            "enum": [
+              "Personal",
+              "Corporate"
+            ],
             "type": "string"
           },
           "ownerCharacterId": {
@@ -8538,6 +8631,10 @@
             "format": "uuid"
           },
           "ownerType": {
+            "enum": [
+              "Personal",
+              "Corporate"
+            ],
             "type": "string"
           },
           "ownerCharacterId": {
@@ -8611,9 +8708,27 @@
         "type": "object",
         "properties": {
           "skill": {
+            "enum": [
+              "Mining",
+              "Woodcutting",
+              "Fishing",
+              "Farming",
+              "Scavenging",
+              "Blacksmithing",
+              "Carpentry",
+              "Cooking",
+              "Tailoring",
+              "Engineering"
+            ],
             "type": "string"
           },
           "category": {
+            "enum": [
+              "Gathering",
+              "Crafting",
+              "TradeLabor",
+              "Combat"
+            ],
             "type": "string"
           },
           "displayName": {
@@ -8632,6 +8747,18 @@
         "type": "object",
         "properties": {
           "skill": {
+            "enum": [
+              "Mining",
+              "Woodcutting",
+              "Fishing",
+              "Farming",
+              "Scavenging",
+              "Blacksmithing",
+              "Carpentry",
+              "Cooking",
+              "Tailoring",
+              "Engineering"
+            ],
             "type": "string"
           },
           "xpGained": {
@@ -8684,6 +8811,13 @@
             "format": "int64"
           },
           "reason": {
+            "enum": [
+              "Consumed",
+              "Destroyed",
+              "Despawned",
+              "Traded",
+              "Unknown"
+            ],
             "type": "string"
           }
         }
@@ -8695,6 +8829,11 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "Character",
+              "Container",
+              "World"
+            ],
             "type": "string"
           },
           "characterId": {
@@ -8741,6 +8880,17 @@
             "format": "uuid"
           },
           "reason": {
+            "enum": [
+              "UnknownItem",
+              "UnknownInstance",
+              "StaleRevision",
+              "IdentityConflict",
+              "CycleDetected",
+              "AttributeLimit",
+              "NotOnThisServer",
+              "RemovedByStaff",
+              "ValueOutOfRange"
+            ],
             "type": "string"
           }
         }
@@ -8752,6 +8902,10 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "Character",
+              "Container"
+            ],
             "type": "string"
           },
           "characterId": {
@@ -8831,6 +8985,12 @@
         "type": "object",
         "properties": {
           "reason": {
+            "enum": [
+              "InventoryFull",
+              "PrefabMissing",
+              "ContainerMissing",
+              "AdoptionUnsupported"
+            ],
             "type": "string"
           }
         }
@@ -9396,6 +9556,12 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "Open",
+              "InReview",
+              "Approved",
+              "Rejected"
+            ],
             "type": "string"
           }
         }
@@ -9415,6 +9581,12 @@
             "format": "uuid"
           },
           "status": {
+            "enum": [
+              "Open",
+              "InReview",
+              "Approved",
+              "Rejected"
+            ],
             "type": "string"
           }
         }

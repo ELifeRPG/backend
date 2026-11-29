@@ -1,5 +1,7 @@
 using ELifeRPG.World.Application.Inventory;
 using ELifeRPG.World.Domain.Snapshots;
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.World.Domain.Items;
 
 namespace ELifeRPG.World.Api.Inventory;
 
@@ -14,6 +16,7 @@ public sealed record ApplySnapshotRequestDto
     public long? Sequence { get; init; }
 
     /// <summary>One of <c>Partial</c> | <c>Full</c>, verbatim.</summary>
+    [WireEnum(typeof(SnapshotMode))]
     public required string Mode { get; init; }
 
     public IReadOnlyList<SnapshotUpsertRequestDto> Upserts { get; init; } = [];
@@ -24,6 +27,7 @@ public sealed record ApplySnapshotRequestDto
 /// <summary>What part of the world this batch describes — one of <c>Character</c> | <c>Container</c>, verbatim. See <see cref="SnapshotScopeKind"/>.</summary>
 public sealed record SnapshotScopeRequestDto
 {
+    [WireEnum(typeof(SnapshotScopeKind))]
     public required string Kind { get; init; }
 
     /// <summary>Required when <see cref="Kind"/> is <c>Character</c>.</summary>
@@ -63,6 +67,7 @@ public sealed record SnapshotUpsertRequestDto
 /// </summary>
 public sealed record SnapshotParentRequestDto
 {
+    [WireEnum(typeof(ParentKind))]
     public required string Kind { get; init; }
 
     public Guid? CharacterId { get; init; }
@@ -83,6 +88,7 @@ public sealed record SnapshotDeleteRequestDto
     public required long Revision { get; init; }
 
     /// <summary>One of <c>Consumed</c> | <c>Destroyed</c> | <c>Despawned</c> | <c>Traded</c> | <c>Unknown</c>, verbatim. See <see cref="DeleteReason"/>.</summary>
+    [WireEnum(typeof(DeleteReason))]
     public required string Reason { get; init; }
 }
 
@@ -163,6 +169,8 @@ public sealed record ApplySnapshotResponseDto
 public sealed record SnapshotRejectionDto
 {
     public required Guid InstanceId { get; init; }
+
+    [WireEnum(typeof(SnapshotRejectionReason))]
 
     public required string Reason { get; init; }
 

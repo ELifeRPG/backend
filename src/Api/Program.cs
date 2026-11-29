@@ -229,6 +229,9 @@ builder.Services.AddOpenApi("v1", options =>
 
     // (3) Nullable DTO properties, which Kiota otherwise deserializes as empty. See the transformer.
     options.AddDocumentTransformer<NullableObjectPropertyTransformer>();
+
+    // (4) The allowed values of string properties that carry an enum's member name. See the transformer.
+    options.AddSchemaTransformer<WireEnumSchemaTransformer>();
 });
 
 var app = builder.Build();

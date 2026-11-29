@@ -1,3 +1,6 @@
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.Companies.Domain;
+
 namespace ELifeRPG.Companies.Api.Companies;
 
 public sealed record CompanyApplicationDto
@@ -7,6 +10,8 @@ public sealed record CompanyApplicationDto
     public required Guid CharacterId { get; init; }
 
     public required string Message { get; init; }
+
+    [WireEnum(typeof(CompanyApplicationStatus))]
 
     public required string Status { get; init; }
 

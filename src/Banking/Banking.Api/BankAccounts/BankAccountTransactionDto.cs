@@ -1,3 +1,6 @@
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.Banking.Domain;
+
 namespace ELifeRPG.Banking.Api.BankAccounts;
 
 public sealed record BankAccountTransactionDto
@@ -6,6 +9,8 @@ public sealed record BankAccountTransactionDto
     public required Guid TransactionId { get; init; }
 
     public required DateTimeOffset OccurredAt { get; init; }
+
+    [WireEnum(typeof(BankAccountTransactionKind))]
 
     public required string Kind { get; init; }
 

@@ -1,7 +1,11 @@
+using ELifeRPG.Shared.Kernel;
+using ELifeRPG.Shops.Domain;
+
 namespace ELifeRPG.Shops.Api.Shops;
 
 public sealed record OpenShopRequestDto
 {
+    [WireEnum(typeof(ShopOwnerType))]
     public required string OwnerType { get; init; }
 
     public Guid? OwnerCharacterId { get; init; }

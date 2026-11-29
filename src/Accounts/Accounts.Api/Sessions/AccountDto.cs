@@ -1,5 +1,6 @@
 using ELifeRPG.Accounts.Application.Accounts;
 using ELifeRPG.Accounts.Domain;
+using ELifeRPG.Shared.Kernel;
 
 namespace ELifeRPG.Accounts.Api.Sessions;
 
@@ -31,6 +32,8 @@ public sealed record AccountDto
     // account-linking work. Always null until that lands; matches the webapp's already-nullable
     // `discordUsername` field.
     public string? DiscordUsername { get; init; }
+
+    [WireEnum(typeof(AccountStatus))]
 
     public required string Status { get; init; }
 

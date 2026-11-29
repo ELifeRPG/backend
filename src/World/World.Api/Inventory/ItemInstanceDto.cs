@@ -1,4 +1,5 @@
 using ELifeRPG.World.Domain.Items;
+using ELifeRPG.Shared.Kernel;
 
 namespace ELifeRPG.World.Api.Inventory;
 
@@ -27,6 +28,8 @@ public sealed record ItemInstanceDto
 
     public required IReadOnlyDictionary<string, string> Attributes { get; init; }
 
+    [WireEnum(typeof(ItemOrigin))]
+
     public required string Origin { get; init; }
 
     public string? OriginRefModule { get; init; }
@@ -46,6 +49,7 @@ public sealed record ItemInstanceDto
     /// against this row, if any. Added in review round 1 (B-3) so the undeliverable queue shows *why* a
     /// delivery failed, not just that it did — see <c>ItemInstance.RecordSpawnFailure</c>.
     /// </summary>
+    [WireEnum(typeof(SpawnFailureReason))]
     public string? LastSpawnFailureReason { get; init; }
 
     public DateTimeOffset? LastSpawnFailureAt { get; init; }
@@ -83,6 +87,7 @@ public sealed record ItemInstanceDto
 /// <summary>The read-side union over an instance's parent-shaped fields — see <see cref="ItemParent"/>.</summary>
 public sealed record ItemParentDto
 {
+    [WireEnum(typeof(ParentKind))]
     public required string Kind { get; init; }
 
     public Guid? CharacterId { get; init; }
