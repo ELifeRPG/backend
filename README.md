@@ -170,6 +170,14 @@ dotnet run --project src/Api/Api.csproj
 
 Listens on `http://localhost:5100`. In `Development` (the default via `launchSettings.json`), it serves an OpenAPI doc at `/openapi/v1.json` and interactive docs at `/docs`.
 
+The API never upgrades stored data itself. After pulling a change that adds a data upgrade (for example after an event changed shape), run the Upgrader once before starting the API:
+
+```sh
+dotnet run --project src/Upgrader/Upgrader.csproj
+```
+
+It runs every module's upgrades in order, skips the ones that are no longer needed, and exits non-zero if one fails. In production it runs before the API on every deployment. See [ARCHITECTURE.md](./ARCHITECTURE.md), "Convention: event schema changes are upcast".
+
 For feature-by-feature `curl` walkthroughs (minting a Bridge token, and exercising each module's endpoints), see:
 
 - [docs/accounts.md](./docs/accounts.md) — session bootstrap
@@ -319,7 +327,7 @@ Grafana at [http://localhost:3000](http://localhost:3000) (anonymous admin acces
 
 ## Solution structure
 
-One deployable process organized as a **modulith** — each bounded context gets its own `Domain`/`Application`/`Infrastructure`/`Api` projects, composed by a thin host. See [ARCHITECTURE.md §9e](./ARCHITECTURE.md#9e-modulith-structure--module-boundaries) for the full layout and the naming/dependency rules, and [MIGRATION.md](./MIGRATION.md) for why each of those decisions was made and what's actually built so far.
+Two deployables: the API, and the Upgrader (`src/Upgrader`), which runs data upgrades before the API starts. The API is organized as a **modulith** — each bounded context gets its own `Domain`/`Application`/`Infrastructure`/`Api` projects, composed by a thin host. See [ARCHITECTURE.md §9e](./ARCHITECTURE.md#9e-modulith-structure--module-boundaries) for the full layout and the naming/dependency rules, and [MIGRATION.md](./MIGRATION.md) for why each of those decisions was made and what's actually built so far.
 
 ## Releasing
 

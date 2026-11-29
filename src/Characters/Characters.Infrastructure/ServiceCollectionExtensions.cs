@@ -2,6 +2,8 @@ using ELifeRPG.Characters.Application.Common;
 using ELifeRPG.Characters.Domain;
 using ELifeRPG.Characters.Infrastructure.Common;
 using ELifeRPG.Characters.Infrastructure.Skills;
+using ELifeRPG.Characters.Infrastructure.Upcasters;
+using ELifeRPG.Characters.Infrastructure.Upgrades;
 using ELifeRPG.Shared.Infrastructure;
 using ELifeRPG.Shared.Integration.Abstractions;
 using Marten;
@@ -24,12 +26,23 @@ public static class CharacterInfrastructureExtensions
             options.DatabaseSchemaName = "characters";
             options.Projections.Add<CharacterProjection>(JasperFx.Events.Projections.ProjectionLifecycle.Inline);
             options.Projections.Add<CharacterSkillsProjection>(JasperFx.Events.Projections.ProjectionLifecycle.Inline);
+            options.Events.Upcast(new CharacterCreatedV1ToV2Upcaster());
         });
 
         services.TryAddScoped<ICharacterRepository, MartenCharacterRepository>();
         services.TryAddScoped<ICharacterSkillsRepository, MartenCharacterSkillsRepository>();
         services.TryAddScoped<ITransactionParticipant<ICharacterSkillsRepository>, MartenCharacterSkillsParticipant>();
 
+        return services;
+    }
+
+    /// <summary>
+    /// The Characters module's data upgrades, run by the Upgrader before the API starts. Needs
+    /// <see cref="AddCharacterInfrastructure"/> as well.
+    /// </summary>
+    public static IServiceCollection AddCharacterUpgrades(this IServiceCollection services)
+    {
+        services.AddSingleton<IUpgrade, CharacterDocumentUpgrade>();
         return services;
     }
 }

@@ -20,7 +20,22 @@ Name and appearance are set at creation and are **immutable**: there is no `PUT`
 
 Invalid values return a `400` problem document titled `Invalid name` or `Invalid appearance`, with the reason in `detail`, and store nothing. A request that is missing `name` or `appearance`, or still sends the old `name` string, is rejected by JSON binding with a plain `400` and no problem document. Switching that to problem documents is planned in [docs/plans/2026-11-29-problem-details-for-binding-errors.md](./plans/2026-11-29-problem-details-for-binding-errors.md).
 
-**Characters created before this change cannot be read.** Their stored `Name` is a plain string, and reading one fails, so listing an account that still has one returns a `500`. There is no migration because no real characters exist yet. Reset dev and test databases that hold such characters.
+## Upgrading older characters
+
+Characters created before issue #212 stored `Name` as a single string and had no appearance. Their events are never rewritten. Instead, `CharacterCreatedV1ToV2Upcaster` (`src/Characters/Characters.Infrastructure/Upcasters/`) converts them each time they are read:
+
+- **Name**: the last word becomes `last` and the words before it become `first` (`Corporate Bank Test Character` → `Corporate Bank Test` / `Character`). A single word becomes `first`, with `last` set to `Unknown`.
+- **Appearance**: `skinTone` and `head` are both `default`. **The mod must accept `default` as a valid id** and map it to the skin and head every character spawned with before appearance was stored (skin 0 / head 0).
+
+These characters don't have to follow the name rules above, which apply only to new characters. For example, a converted `first` name can be longer than 30 characters.
+
+The stored character documents still have the old shape until `CharacterDocumentUpgrade` (`src/Characters/Characters.Infrastructure/Upgrades/`) rebuilds them from the converted events. Until then, listing an account with an old character returns a `500`. The upgrade is run by the **Upgrader**, not the API. In production the Upgrader runs before the API on every deployment. Locally, run it once after pulling this change:
+
+```sh
+dotnet run --project src/Upgrader
+```
+
+It does nothing once no outdated documents are left. Both classes are deleted once every environment has been upgraded. See ARCHITECTURE.md, "Convention: event schema changes are upcast".
 
 ## Name
 

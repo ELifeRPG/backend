@@ -12,13 +12,16 @@ namespace ELifeRPG.Characters.IntegrationTests;
 /// </summary>
 internal static class TestServices
 {
+    public static string ConnectionString { get; } =
+        Env("ELIFERPG_TEST_DB", "Host=postgres;Database=postgres;Username=postgres;Password=supersecret");
+
     public static ServiceProvider BuildProvider(string gameServerClientId = "gameserver-dev")
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:AccountDatabase"] = Env("ELIFERPG_TEST_DB", "Host=postgres;Database=postgres;Username=postgres;Password=supersecret"),
-                ["ConnectionStrings:CharacterDatabase"] = Env("ELIFERPG_TEST_DB", "Host=postgres;Database=postgres;Username=postgres;Password=supersecret"),
+                ["ConnectionStrings:AccountDatabase"] = ConnectionString,
+                ["ConnectionStrings:CharacterDatabase"] = ConnectionString,
                 ["Keycloak:BaseUrl"] = Env("ELIFERPG_TEST_KEYCLOAK_URL", "http://keycloak:8080/"),
                 ["Keycloak:Realm"] = "eliferpg",
                 ["Keycloak:ProvisioningClientId"] = "account-service",
