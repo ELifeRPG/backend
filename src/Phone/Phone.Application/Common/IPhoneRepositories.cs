@@ -150,12 +150,7 @@ public interface IPhoneSendWindowRepository
     ValueTask StoreAsync(PhoneSendWindow window, CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// Backed by the distributed cache, not Marten. The read-then-write is not atomic, so concurrent
-/// wrong guesses can each be counted from the same starting point and get a few extra tries in.
-/// That is acceptable for a game prop's lock screen; closing it would mean an atomic increment on
-/// the cache server itself.
-/// </summary>
+/// <summary>Read-then-write, not atomic: concurrent wrong guesses can get a few extra tries.</summary>
 public interface IPhoneUnlockAttemptsRepository
 {
     ValueTask<PhoneUnlockAttempts?> FindAsync(PhoneDeviceId phoneId, CancellationToken cancellationToken);

@@ -6,9 +6,6 @@ namespace ELifeRPG.Phone.Api.Devices;
 /// <summary>
 /// Note what is absent: <c>Pin</c>. It is never returned by any read, moderation included — a read
 /// endpoint that echoed it would hand every holder of `phone:read` the key to every handset.
-/// <paramref name="HasPin"/> and <paramref name="SetupCompleted"/> say only whether there is one and
-/// whether the owner has chosen yet, which is what a restored phone needs to decide between the lock
-/// screen, the setup screen, or neither.
 /// </summary>
 public sealed record PhoneDto(
     Guid Id,
@@ -63,7 +60,6 @@ public sealed record UpdatePhonePreferencesRequestDto(
         new(phoneId, new PhoneActor(new CharacterId(CharacterId), Pin), LayoutVersion, HomeLayout, Wallpaper, DoNotDisturb);
 }
 
-/// <summary><paramref name="Pin"/> may be omitted or empty for a phone with no PIN.</summary>
 public sealed record ProvisionPhoneRequestDto(Guid CharacterId, string? Pin = null)
 {
     public ProvisionPhoneCommand ToCommand() => new(new CharacterId(CharacterId), Pin);

@@ -183,7 +183,6 @@ public sealed class PlatformCommandTests : IAsyncLifetime
     [Fact]
     public async Task ChangePin_ByTheOwnerWithoutTheCurrentPin_IsAllowed()
     {
-        // What the mod's "Forgot PIN?" and first-launch setup rely on.
         var owner = new CharacterId(Guid.NewGuid());
         var phone = await ProvisionPhone(owner, pin: "4711");
 
@@ -226,7 +225,6 @@ public sealed class PlatformCommandTests : IAsyncLifetime
         var power = await Send(new SetPhonePowerCommand(phone.Id, stranger, true));
         ExpectCase(power is SetPhonePowerResult.PowerChanged, "PowerChanged", power);
 
-        // Idempotent, so a retried request still succeeds.
         var again = await Send(new RemovePinCommand(phone.Id, new PhoneActor(owner)));
         ExpectCase(again is RemovePinResult.Removed, "Removed", again);
     }
@@ -273,8 +271,7 @@ public sealed class PlatformCommandTests : IAsyncLifetime
         var owner = new CharacterId(Guid.NewGuid());
         var phone = await ProvisionPhone(owner, pin: "4711");
 
-        // Different characters on purpose: the limit is per phone, so switching characters buys
-        // no extra guesses.
+        // Different characters on purpose: the limit is per phone.
         for (var i = 0; i < PhoneUnlockAttempts.MaxFailures; i++)
         {
             var wrong = await Send(new UnlockPhoneCommand(phone.Id, new PhoneActor(new CharacterId(Guid.NewGuid()), "0000")));
@@ -291,8 +288,6 @@ public sealed class PlatformCommandTests : IAsyncLifetime
     [Fact]
     public async Task UnlockPhone_AfterThePinIsRemovedDuringALockout_OpensForAnyone()
     {
-        // A phone with no PIN is open to whoever holds it, so a lockout left over from guessing the
-        // old PIN must not outlive the PIN itself.
         var owner = new CharacterId(Guid.NewGuid());
         var phone = await ProvisionPhone(owner, pin: "4711");
         for (var i = 0; i < PhoneUnlockAttempts.MaxFailures; i++)

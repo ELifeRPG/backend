@@ -19,11 +19,7 @@ public union RemovePinResult(
     public record PhoneDeactivated;
 }
 
-/// <summary>
-/// Takes the PIN off, leaving the phone open to whoever holds it, and marks it as set up — this is
-/// also how an owner chooses "no PIN" on first launch. The same gate as <see cref="ChangePinCommand"/>.
-/// Removing a PIN that is already gone is not an error, so a retried request still gets a success.
-/// </summary>
+/// <summary>Idempotent: removing a PIN that is already gone still succeeds.</summary>
 public sealed record RemovePinCommand(PhoneDeviceId PhoneId, PhoneActor Actor) : IRequest<RemovePinResult>;
 
 public sealed class RemovePinHandler(IPhoneDeviceRepository phoneRepository)
