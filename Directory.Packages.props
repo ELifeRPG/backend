@@ -14,7 +14,7 @@
          built against Npgsql 9; 10 passes the integration tests here. Npgsql 11 needs Weasel 10 /
          Marten 10, so renovate.json holds Npgsql majors for approval until Marten moves. -->
     <PackageVersion Include="Npgsql" Version="10.0.4" />
-    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.23.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.0" />
     <PackageVersion Include="Polly.Core" Version="8.9.1" />
